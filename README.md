@@ -29,6 +29,10 @@ on OpenRouter estimates ingredients and amounts, the app calculates 25 nutrients
 
 Die Werte sind Schätzungen aus einem Foto. Sie ersetzen keine Ernährungsberatung und keinen ärztlichen Rat.
 
+Wie genau das ist, zeigt eine Messung an 52 gewogenen Tellern aus
+[Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) mit dem Standardmodell: Die Kalorien liegen im
+Schnitt rund 35 % daneben, meist wegen der Menge. Wer das Gewicht des Essens dazuschreibt, kommt auf rund 16 %.
+
 ## Starten
 
 Du brauchst Docker und einen Schlüssel von [OpenRouter](https://openrouter.ai/keys) (dort am besten gleich ein

@@ -17,6 +17,8 @@ CATEGORIES = (
     "fat", "sweet", "snack", "drink", "alcohol", "other",
 )  # fmt: skip
 PLANTS = {"vegetable", "fruit", "legume", "nut"}
+# More fat than this (g per 100 g) means deep-fried or a lot of added fat: fries, croissant, falafel
+GREASY = {"starch": 8.0, "wholegrain": 12.0, "legume": 13.0}
 
 GRADES = (
     (80, "sehr gesund"),
@@ -51,6 +53,10 @@ def _free_sugar(item: ItemLike) -> float:
     return weight * item.per_100g.get("sugar", 0) * item.grams / 100
 
 
+def _greasy(item: ItemLike) -> bool:
+    return item.per_100g.get("fat", 0) >= GREASY.get(item.category, 1000)
+
+
 def score(items: Sequence[ItemLike]) -> Score | None:
     """None when there is nothing to judge."""
     items = [i for i in items if i.grams > 0]
@@ -66,10 +72,19 @@ def score(items: Sequence[ItemLike]) -> Score | None:
 
     solid = [i for i in items if i.category not in ("drink", "alcohol")]
     solid_grams = sum(i.grams for i in solid)
-    plant_share = sum(i.grams for i in solid if i.category in PLANTS) / solid_grams if solid_grams else 0.0
+    plant_share = (
+        sum(i.grams for i in solid if i.category in PLANTS and not _greasy(i)) / solid_grams
+        if solid_grams
+        else 0.0
+    )
     solid_kcal = sum(i.per_100g.get("kcal", 0) * i.grams / 100 for i in solid)
     density = solid_kcal / solid_grams if solid_grams else 0.0
     ultra = sum(i.per_100g.get("kcal", 0) * i.grams / 100 for i in items if i.nova >= 4) / kcal
+    greasy = sum(i.per_100g.get("kcal", 0) * i.grams / 100 for i in items if _greasy(i)) / kcal
+    # A cappuccino is mostly milk fat by energy, but there is hardly any of it.
+    small = min(1.0, max(0.4, kcal / 250))
+    # Cheese and salt weigh less in a bowl full of vegetables than on their own.
+    plants = 1 - plant_share / 2
     sugar_pct = sum(_free_sugar(i) for i in items) * 4 / kcal * 100
     sat_pct = total["sat_fat"] * 9 / kcal * 100
     protein_pct = total["protein"] * 4 / kcal * 100
@@ -84,10 +99,11 @@ def score(items: Sequence[ItemLike]) -> Score | None:
         ("Viele Ballaststoffe", min(20.0, fiber / 14 * 20)),
         ("Viel Gemüse, Obst oder Hülsenfrüchte", min(25.0, plant_share * 35)),
         ("Gute Eiweißquelle", min(10.0, protein_pct / 20 * 10)),
-        ("Viel Zucker", above(sugar_pct, 10, 0.8, 25)),
-        ("Viele gesättigte Fette", above(sat_pct, 10, 1.2, 20)),
-        ("Viel Salz", above(salt, 3, 4, 15)),
+        ("Viel Zucker", above(sugar_pct, 10, 0.8, 25) * small),
+        ("Viele gesättigte Fette", above(sat_pct, 10, 1.2, 20) * small * plants),
+        ("Viel Salz", above(salt, 3, 4, 15) * plants),
         ("Stark verarbeitet", -25 * min(1.0, ultra)),
+        ("Frittiert oder sehr fettig", -20 * greasy),
         ("Hohe Energiedichte", above(density, 2.25, 5, 10)),
         ("Alkohol", -15.0 if alcohol else 0.0),
     ]
