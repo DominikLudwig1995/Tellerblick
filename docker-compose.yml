@@ -1,0 +1,34 @@
+# cp .env.example .env, enter the key, then: docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${PORT:-8000}:8000"
+    environment:
+      DATABASE_URL: postgresql+psycopg://tellerblick:${POSTGRES_PASSWORD:-tellerblick}@db/tellerblick
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      OPENROUTER_DATA_COLLECTION: ${OPENROUTER_DATA_COLLECTION:-}
+      MAX_ANALYSES_PER_DAY: ${MAX_ANALYSES_PER_DAY:-}
+      AUTH_HEADER: ${AUTH_HEADER:-}
+      TIMEZONE: ${TIMEZONE:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tellerblick
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tellerblick}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "tellerblick"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  db:

@@ -1,0 +1,9 @@
+*
+!app
+!pyproject.toml
+!uv.lock
+!frontend
+frontend/node_modules
+frontend/dist
+frontend/coverage
+**/__pycache__

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Tellerblick</title>
+    <meta name="description" content="Essen fotografieren, Nährwerte und Empfehlungen sehen." />
+    <meta name="theme-color" content="#eef2ec" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#101814" media="(prefers-color-scheme: dark)" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tellerblick" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <!-- with credentials: the app may sit behind a login of the reverse proxy -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
