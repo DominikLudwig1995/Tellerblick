@@ -7,6 +7,7 @@ not medical advice, and everything derived from a photo is an estimate anyway.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Literal, Protocol
 
 Kind = Literal["target", "min", "max", "info"]
@@ -302,6 +303,7 @@ KEYS = tuple(BY_KEY)
 class ProfileLike(Protocol):
     sex: str
     birth_year: int
+    birth_date: date | None
     height_cm: float
     weight_kg: float
     activity: str
@@ -309,11 +311,18 @@ class ProfileLike(Protocol):
     kcal_target: int | None
 
 
-def energy_target(p: ProfileLike, year: int) -> int:
+def age_on(p: ProfileLike, day: date) -> int:
+    if not p.birth_date:
+        return day.year - p.birth_year
+    before_birthday = (day.month, day.day) < (p.birth_date.month, p.birth_date.day)
+    return day.year - p.birth_date.year - before_birthday
+
+
+def energy_target(p: ProfileLike, day: date) -> int:
     """Mifflin-St Jeor times activity plus the goal; an own target wins. Never below 1200 kcal."""
     if p.kcal_target:
         return p.kcal_target
-    age = max(18, year - p.birth_year)
+    age = max(18, age_on(p, day))
     # "x": the mean of the two constants
     constant = {"m": 5, "f": -161}.get(p.sex, -78)
     base = 10 * p.weight_kg + 6.25 * p.height_cm - 5 * age + constant
@@ -321,9 +330,9 @@ def energy_target(p: ProfileLike, year: int) -> int:
     return max(1200, int(round(kcal, -1)))
 
 
-def targets(p: ProfileLike, year: int) -> dict[str, float]:
+def targets(p: ProfileLike, day: date) -> dict[str, float]:
     """Daily target (or limit) per nutrient for this person."""
-    kcal = energy_target(p, year)
+    kcal = energy_target(p, day)
     result: dict[str, float] = {}
     for n in NUTRIENTS:
         if p.sex == "m":

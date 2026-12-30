@@ -95,7 +95,7 @@ export const week = (part: Partial<WeekSummary> = {}): WeekSummary => ({
 });
 
 export const profile: Profile = {
-  sex: "x", birth_year: 1990, height_cm: 172, weight_kg: 72, activity: "medium", goal: "keep",
+  sex: "x", birth_year: 1990, birth_date: null, height_cm: 172, weight_kg: 72, activity: "medium", goal: "keep",
   diet: "omnivore", avoid: "", kcal_target: null, kcal_calculated: 2460,
 };
 

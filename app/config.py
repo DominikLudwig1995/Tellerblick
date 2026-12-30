@@ -18,8 +18,15 @@ class Settings:
     max_analyses_per_day: int = 40
     # Header with the login name, set by a reverse proxy (for example Remote-User). Empty: one single user.
     auth_header: str = ""
+    # One person with several logins shares one diary: "login=name,other-login=name"
+    user_aliases: str = ""
     timezone: str = "Europe/Berlin"
     max_upload_mb: int = 15
+
+    @property
+    def aliases(self) -> dict[str, str]:
+        pairs = (part.partition("=") for part in self.user_aliases.lower().split(","))
+        return {login.strip(): name.strip() for login, _, name in pairs if login.strip() and name.strip()}
 
     @property
     def tz(self) -> ZoneInfo:

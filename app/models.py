@@ -32,6 +32,7 @@ class Profile(SQLModel, table=True):
     user: str = Field(primary_key=True, max_length=120)
     sex: str = "x"  # m, f, x
     birth_year: int = 1990
+    birth_date: date | None = None  # when known it wins over the year
     height_cm: float = 172
     weight_kg: float = 72
     activity: str = "medium"  # low, medium, high
