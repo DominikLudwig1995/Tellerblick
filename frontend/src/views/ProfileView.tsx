@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type ApiError } from "../api";
 import type { Profile } from "../types";
+import { InstallCard } from "../install";
 import { Problem, Section, Skeleton, useLoad } from "../ui";
 
 const SEX = { f: "Frau", m: "Mann", x: "Divers" };
@@ -43,7 +44,7 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
     );
   }
 
-  const number = (name: "birth_year" | "height_cm" | "weight_kg", label: string, min: number, max: number, step = 1) => (
+  const number = (name: "height_cm" | "weight_kg", label: string, min: number, max: number, step = 1) => (
     <label>
       {label}
       <input
@@ -73,7 +74,7 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
     <>
       <header className="top plain">
         <h1>Profil</h1>
-        {config.data && config.data.user !== "default" && <span className="count">{config.data.user}</span>}
+        {config.data && config.data.user !== "default" && <span className="count name">{config.data.user}</span>}
       </header>
       {profile.error && <Problem error={profile.error} retry={profile.reload} />}
       {!form && !profile.error && <Skeleton lines={6} />}
@@ -90,8 +91,18 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
             bleiben auf diesem Server und gehen nicht an die KI.
           </p>
           {choice("sex", "Geschlecht", SEX)}
-          <div className="fields three">
-            {number("birth_year", "Geburtsjahr", 1900, 2020)}
+          <div className="fields">
+            <label className="wide">
+              Geburtstag
+              <input
+                type="date"
+                required
+                min="1900-01-01"
+                max="2020-12-31"
+                value={form.birth_date ?? ""}
+                onChange={(e) => change({ birth_date: e.target.value || null })}
+              />
+            </label>
             {number("height_cm", "Größe (cm)", 100, 250)}
             {number("weight_kg", "Gewicht (kg)", 30, 350, 0.1)}
           </div>
@@ -124,6 +135,7 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
           <button className="button primary">Speichern</button>
         </form>
       )}
+      <InstallCard />
       {config.data && (
         <Section title="KI und Daten">
           {!config.data.ai_ready && (

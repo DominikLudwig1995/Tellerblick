@@ -44,7 +44,7 @@ Danach läuft die App auf `http://localhost:8000`. Die Daten liegen in PostgreSQ
 **Auf dem Handy** braucht der Browser für Installation und Offline-Betrieb **https**. Stell die App also hinter einen
 Reverse Proxy mit Zertifikat (Caddy, Traefik, nginx) oder nutze `tailscale serve`. Dann im Browser öffnen und:
 
-- Android: Menü, *App installieren*
+- Android: im Profil auf *App installieren* tippen (oder Chrome-Menü, *App installieren*)
 - iPhone: Teilen, *Zum Home-Bildschirm*
 
 > **Die App hat keine eigene Anmeldung.** Stell sie nie ungeschützt ins Internet, sondern hinter ein VPN oder einen
@@ -61,6 +61,7 @@ Reverse Proxy mit Zertifikat (Caddy, Traefik, nginx) oder nutze `tailscale serve
 | `MAX_ANALYSES_PER_DAY` | `40` | KI-Anfragen je Person und Tag, als Kostenbremse. |
 | `DATABASE_URL` | `sqlite:///./data/tellerblick.db` | Für PostgreSQL: `postgresql+psycopg://user:passwort@host/db` |
 | `AUTH_HEADER` | leer | Header mit dem Anmeldenamen, zum Beispiel `Remote-User`. Leer: eine einzige Person. |
+| `USER_ALIASES` | leer | Mehrere Anmeldungen, ein Tagebuch: `anna_mail.example=anna`. |
 | `TIMEZONE` | `Europe/Berlin` | Bestimmt, wann ein Tag beginnt. |
 | `MAX_UPLOAD_MB` | `15` | Größtes erlaubtes Foto. |
 

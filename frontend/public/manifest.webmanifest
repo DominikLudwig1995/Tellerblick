@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Tellerblick",
   "short_name": "Tellerblick",
-  "description": "Essen fotografieren, N\u00e4hrwerte und Empfehlungen sehen.",
+  "description": "Essen fotografieren, Nährwerte und Empfehlungen sehen.",
   "lang": "de",
   "start_url": "/",
   "scope": "/",
@@ -10,13 +10,61 @@
   "orientation": "portrait",
   "background_color": "#eef2ec",
   "theme_color": "#eef2ec",
-  "categories": ["health", "food"],
+  "categories": [
+    "health",
+    "food"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ],
   "shortcuts": [
-    { "name": "Essen fotografieren", "url": "/#/neu", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+    {
+      "name": "Essen fotografieren",
+      "url": "/#/neu",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "/screens/heute.jpg",
+      "sizes": "585x1266",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Der Tag auf einen Blick"
+    },
+    {
+      "src": "/screens/mahlzeit.jpg",
+      "sizes": "585x1266",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Bewertung einer Mahlzeit"
+    },
+    {
+      "src": "/screens/woche.jpg",
+      "sizes": "585x1266",
+      "type": "image/jpeg",
+      "form_factor": "narrow",
+      "label": "Die Woche"
+    }
   ]
 }

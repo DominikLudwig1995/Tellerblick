@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -359,6 +360,30 @@ def test_profile(client: TestClient) -> None:
     assert client.get("/api/config").json()["has_profile"] is True
     assert client.put("/api/profile", json={"weight_kg": 5}).status_code == 422
     assert client.put("/api/profile", json={"kcal_target": 300}).status_code == 422
+
+
+def test_profile_with_birth_date(client: TestClient) -> None:
+    saved = client.put("/api/profile", json={"birth_date": "1994-08-02", "diet": "vegetarian"}).json()
+    assert saved["birth_date"] == "1994-08-02"
+    assert saved["diet"] == "vegetarian"
+    assert client.put("/api/profile", json={"birth_date": "2024-01-01"}).status_code == 422
+
+
+def test_every_login_has_its_own_profile_and_diary(client: TestClient, add_meal) -> None:
+    client.put("/api/profile", json={"weight_kg": 70})
+    client.put("/api/profile", json={"weight_kg": 55}, headers=BOB)
+    add_meal()
+    assert client.get("/api/profile").json()["weight_kg"] == 70
+    assert client.get("/api/profile", headers=BOB).json()["weight_kg"] == 55
+    assert client.get("/api/meals", headers=BOB).json()["total"] == 0
+
+
+def test_two_logins_of_one_person_share_a_diary(settings: Settings, fake: FakeOpenRouter) -> None:
+    shared = replace(settings, user_aliases="anna_mail.example = Anna , broken, =x")
+    assert shared.aliases == {"anna_mail.example": "anna"}
+    with TestClient(create_app(shared)) as c:
+        c.put("/api/profile", json={"weight_kg": 61}, headers={"Remote-User": "Anna_mail.example"})
+        assert c.get("/api/profile", headers={"Remote-User": "anna"}).json()["weight_kg"] == 61
 
 
 def test_config_shows_use_and_cost(client: TestClient, add_meal) -> None:

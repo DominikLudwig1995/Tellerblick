@@ -2,6 +2,7 @@ import "@fontsource-variable/bricolage-grotesque/index.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./install"; // listens from the first moment, the offer comes only once
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(

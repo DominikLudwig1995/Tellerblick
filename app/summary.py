@@ -91,7 +91,7 @@ def day_summary(
 ) -> dict[str, object]:
     done = [m for m in meals if m.status == "done"]
     totals = nutrients.add([m.nutrients for m in done])
-    targets = nutrients.targets(profile, day.year)
+    targets = nutrients.targets(profile, day)
     table = rows(totals, targets)
     return {
         "date": day.isoformat(),
@@ -117,7 +117,7 @@ def week_summary(
     by_meal: dict[int | None, list[MealItem]] = {}
     for item in items:
         by_meal.setdefault(item.meal_id, []).append(item)
-    targets = nutrients.targets(profile, monday.year)
+    targets = nutrients.targets(profile, monday)
     days = []
     finished: list[dict[str, float]] = []
     for offset in range(7):

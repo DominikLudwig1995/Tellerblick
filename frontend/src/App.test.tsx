@@ -395,6 +395,7 @@ describe("profile", () => {
     const server = serve({ "PUT /profile": { ...profile, kcal_calculated: 1999 } });
     start("#/profil");
     await user.click(await button("Vegan"));
+    fireEvent.change(screen.getByLabelText("Geburtstag"), { target: { value: "1994-08-02" } });
     await user.click(await button("Abnehmen"));
     const weight = screen.getByLabelText("Gewicht (kg)");
     await user.clear(weight);
@@ -404,7 +405,7 @@ describe("profile", () => {
     await user.click(await button("Speichern"));
     expect(await screen.findByText(/neu berechnet/)).toBeInTheDocument();
     expect(server.of("PUT /profile")[0]?.body).toMatchObject({
-      diet: "vegan", goal: "lose", weight_kg: 80.5, avoid: "Pilze", kcal_target: 1900,
+      diet: "vegan", goal: "lose", birth_date: "1994-08-02", weight_kg: 80.5, avoid: "Pilze", kcal_target: 1900,
     });
     expect(screen.getByText("1.999 kcal")).toBeInTheDocument();
   });
@@ -413,6 +414,7 @@ describe("profile", () => {
     serve({ "PUT /profile": fail(422, "Ungültig"), "GET /config": { ...config, ai_ready: false, user: "default" } });
     start("#/profil");
     expect(await screen.findByText(/kein OpenRouter-Schlüssel/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Geburtstag"), { target: { value: "1994-08-02" } });
     await user.click(await button("Speichern"));
     expect(await screen.findByText("Ungültig")).toBeInTheDocument();
   });
@@ -421,6 +423,31 @@ describe("profile", () => {
     serve({ "GET /profile": fail(500, "Weg") });
     start("#/profil");
     expect(await screen.findByText("Weg")).toBeInTheDocument();
+  });
+});
+
+describe("installing", () => {
+  test("offers it on Android, once", async () => {
+    serve();
+    start("#/profil");
+    expect(await screen.findByText(/In Chrome oben rechts/)).toBeInTheDocument();
+    const prompt = vi.fn(async () => undefined);
+    const offer = Object.assign(new Event("beforeinstallprompt", { cancelable: true }), { prompt });
+    fireEvent(window, offer);
+    expect(offer.defaultPrevented).toBe(true);
+    await user.click(await button("App installieren"));
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: "App installieren" })).not.toBeInTheDocument();
+    fireEvent(window, new Event("appinstalled"));
+    expect(await screen.findByText(/jetzt bei deinen Apps/)).toBeInTheDocument();
+  });
+
+  test("says nothing inside of the installed app", async () => {
+    vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+    serve();
+    start("#/profil");
+    await screen.findByText("KI und Daten");
+    expect(screen.queryByText("Als App installieren")).not.toBeInTheDocument();
   });
 });
 

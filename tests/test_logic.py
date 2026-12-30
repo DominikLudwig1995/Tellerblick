@@ -31,42 +31,52 @@ class Item:
 # --- targets --------------------------------------------------------------------------------------------------
 
 
+DAY = date(2026, 6, 1)
+
+
+def test_age_changes_on_the_birthday() -> None:
+    person = Profile(user="a", birth_date=date(1995, 10, 21), birth_year=1950)
+    assert nutrients.age_on(person, date(2026, 10, 20)) == 30
+    assert nutrients.age_on(person, date(2026, 10, 21)) == 31
+    assert nutrients.age_on(Profile(user="a", birth_year=1996), DAY) == 30
+
+
 def test_energy_follows_mifflin_st_jeor() -> None:
     man = Profile(user="a", sex="m", birth_year=1996, height_cm=180, weight_kg=80, activity="medium")
     # (800 + 1125 - 150 + 5) * 1.6 = 2848
-    assert nutrients.energy_target(man, 2026) == 2850
+    assert nutrients.energy_target(man, DAY) == 2850
     woman = Profile(user="a", sex="f", birth_year=1996, height_cm=180, weight_kg=80, activity="medium")
-    assert nutrients.energy_target(woman, 2026) == 2580
+    assert nutrients.energy_target(woman, DAY) == 2580
 
 
 @pytest.mark.parametrize(("goal", "difference"), [("lose", -400), ("keep", 0), ("gain", 300)])
 def test_goal_moves_the_energy(goal: str, difference: int) -> None:
-    keep = nutrients.energy_target(Profile(user="a"), 2026)
-    assert nutrients.energy_target(Profile(user="a", goal=goal), 2026) == keep + difference
+    keep = nutrients.energy_target(Profile(user="a"), DAY)
+    assert nutrients.energy_target(Profile(user="a", goal=goal), DAY) == keep + difference
 
 
 def test_own_target_wins_and_there_is_a_floor() -> None:
-    assert nutrients.energy_target(Profile(user="a", kcal_target=1900), 2026) == 1900
+    assert nutrients.energy_target(Profile(user="a", kcal_target=1900), DAY) == 1900
     tiny = Profile(
         user="a", sex="f", birth_year=1930, height_cm=140, weight_kg=35, activity="low", goal="lose"
     )
-    assert nutrients.energy_target(tiny, 2026) == 1200
+    assert nutrients.energy_target(tiny, DAY) == 1200
 
 
 def test_targets_depend_on_sex() -> None:
-    iron = {s: nutrients.targets(Profile(user="a", sex=s), 2026)["iron"] for s in "mfx"}
+    iron = {s: nutrients.targets(Profile(user="a", sex=s), DAY)["iron"] for s in "mfx"}
     assert iron == {"m": 11, "f": 16, "x": 13.5}
 
 
 def test_every_nutrient_has_a_target() -> None:
-    result = nutrients.targets(Profile(user="a"), 2026)
+    result = nutrients.targets(Profile(user="a"), DAY)
     assert set(result) == set(nutrients.KEYS)
     assert all(v > 0 for v in result.values())
 
 
 def test_more_protein_when_the_weight_changes() -> None:
-    assert nutrients.targets(Profile(user="a", weight_kg=80), 2026)["protein"] == 64
-    assert nutrients.targets(Profile(user="a", weight_kg=80, goal="gain"), 2026)["protein"] == 96
+    assert nutrients.targets(Profile(user="a", weight_kg=80), DAY)["protein"] == 64
+    assert nutrients.targets(Profile(user="a", weight_kg=80, goal="gain"), DAY)["protein"] == 96
 
 
 def test_clean_removes_nonsense() -> None:

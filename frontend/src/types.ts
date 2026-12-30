@@ -117,6 +117,7 @@ export interface Coach {
 export interface Profile {
   sex: "m" | "f" | "x";
   birth_year: number;
+  birth_date: string | null;
   height_cm: number;
   weight_kg: number;
   activity: "low" | "medium" | "high";

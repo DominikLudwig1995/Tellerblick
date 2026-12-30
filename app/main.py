@@ -50,6 +50,7 @@ CSP = (
 class ProfileIn(BaseModel):
     sex: Literal["m", "f", "x"] = "x"
     birth_year: int = Field(1990, ge=1900, le=2020)
+    birth_date: date | None = Field(None, ge=date(1900, 1, 1), le=date(2020, 12, 31))
     height_cm: float = Field(172, ge=100, le=250)
     weight_kg: float = Field(72, ge=30, le=350)
     activity: Literal["low", "medium", "high"] = "medium"
@@ -89,13 +90,14 @@ def get_session(request: Request) -> Iterator[Session]:
 
 
 def get_user(request: Request) -> str:
-    header = request.app.state.settings.auth_header
+    settings: Settings = request.app.state.settings
+    header = settings.auth_header
     if not header:
         return "default"
     user = request.headers.get(header, "").strip().lower()[:120]
     if not user:
         raise HTTPException(401, "Nicht angemeldet.")
-    return user
+    return settings.aliases.get(user, user)
 
 
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -178,8 +180,8 @@ def config(settings: SettingsDep, session: SessionDep, user: UserDep) -> dict[st
 @api.get("/profile")
 def read_profile(settings: SettingsDep, session: SessionDep, user: UserDep) -> dict[str, object]:
     profile = service.get_profile(session, user)
-    year = now().astimezone(settings.tz).year
-    return profile.model_dump(exclude={"user"}) | {"kcal_calculated": nutrients.energy_target(profile, year)}
+    today = now().astimezone(settings.tz).date()
+    return profile.model_dump(exclude={"user"}) | {"kcal_calculated": nutrients.energy_target(profile, today)}
 
 
 @api.put("/profile")
