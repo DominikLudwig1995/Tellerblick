@@ -14,6 +14,7 @@ export interface CaptureProps {
 export function Capture({ file, close, save }: CaptureProps) {
   const [preview, setPreview] = useState("");
   const [note, setNote] = useState("");
+  const [grams, setGrams] = useState("");
   const [mealType, setMealType] = useState<MealType | "">("");
   const [when, setWhen] = useState(() => photoTime(file?.lastModified ?? Date.now()));
   const [busy, setBusy] = useState(false);
@@ -31,7 +32,9 @@ export function Capture({ file, close, save }: CaptureProps) {
     setError("");
     try {
       const photo = file ? await (await shrink(file)).arrayBuffer() : null;
-      await save({ clientId: newId(), photo, note: note.trim(), eatenAt: when, mealType });
+      const weighed = grams ? `Insgesamt gewogen: ${grams} g` : "";
+      const words = [weighed, note.trim()].filter(Boolean).join(". ");
+      await save({ clientId: newId(), photo, note: words, eatenAt: when, mealType });
     } catch {
       setError("Das Foto konnte auf dem Handy nicht gespeichert werden. Ist der Speicher voll?");
       setBusy(false);
@@ -54,11 +57,23 @@ export function Capture({ file, close, save }: CaptureProps) {
             {file ? "Hinweis (freiwillig)" : "Beschreibung"}
             <textarea
               rows={file ? 2 : 4}
-              maxLength={1000}
+              maxLength={950}
               required={!file}
               placeholder={file ? "Zum Beispiel: mit Hafermilch" : "Zum Beispiel: zwei Scheiben Vollkornbrot mit Käse"}
               value={note}
               onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
+          <label className="wide">
+            Gewicht in g (freiwillig)
+            <input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={3000}
+              placeholder="Macht es genauer"
+              value={grams}
+              onChange={(e) => setGrams(e.target.value)}
             />
           </label>
           <label className="wide">

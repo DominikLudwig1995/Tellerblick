@@ -157,6 +157,44 @@ def test_fruit_sugar_is_not_punished() -> None:
     assert apple.value > sweet.value + 30
 
 
+def test_order_of_everyday_meals() -> None:
+    """Values as the model reports them. Before 2026-12-30 fries and salad with feta were the wrong way round."""
+    fries = [
+        Item(
+            150,
+            "starch",
+            3,
+            per_100g(kcal=290, protein=3.4, carbs=38, fat=14, sat_fat=1.5, fiber=3.8, salt=0.6),
+        )
+    ]
+    croissant = [
+        Item(
+            60,
+            "starch",
+            3,
+            per_100g(kcal=410, protein=8, carbs=45, sugar=6, fat=21, sat_fat=13, fiber=2, salt=1),
+        )
+    ]
+    greek = [
+        Item(200, "vegetable", 1, per_100g(kcal=20, protein=1, carbs=3, sugar=3, fiber=1.5)),
+        Item(60, "dairy", 3, per_100g(kcal=265, protein=15, carbs=1, fat=22, sat_fat=15, salt=2.8)),
+        Item(8, "fat", 2, per_100g(kcal=884, fat=100, sat_fat=14)),
+    ]
+    values = [s.value for s in (scoring.score(greek), scoring.score(fries), scoring.score(croissant)) if s]
+    assert values == sorted(values, reverse=True)
+    assert values[0] >= 60
+    assert values[1] < 50
+    fried = scoring.score(fries)
+    assert fried and "Frittiert oder sehr fettig" in [r["text"] for r in fried.reasons]
+
+
+def test_little_energy_softens_the_penalties() -> None:
+    milk = per_100g(kcal=45, protein=2.5, carbs=3.5, sugar=3.5, fat=2.3, sat_fat=1.5)
+    cup, jug = scoring.score([Item(180, "dairy", 1, milk)]), scoring.score([Item(1000, "dairy", 1, milk)])
+    assert cup and jug
+    assert cup.value > jug.value
+
+
 def test_water_and_alcohol() -> None:
     water = scoring.score([Item(300, "drink", 1, per_100g())])
     beer = scoring.score([Item(500, "alcohol", 3, per_100g(kcal=43, carbs=3, protein=0.5))])

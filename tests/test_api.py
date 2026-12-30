@@ -156,11 +156,11 @@ async def test_meal_deleted_during_the_analysis(client: TestClient, settings: Se
         def __init__(self, fail: bool) -> None:
             self.fail = fail
 
-        async def analyze(self, photo: bytes | None, note: str) -> object:
+        async def analyze(self, photo: bytes | None, note: str, *about: str) -> object:
             client.delete(f"/api/meals/{meal['id']}")
             if self.fail:
                 raise RuntimeError
-            return await real.analyze(photo, note)
+            return await real.analyze(photo, note, *about)
 
     await service.analyze_meal(engine, settings, Slow(False), meal["id"])
     with Session(engine) as session:
@@ -367,6 +367,15 @@ def test_profile_with_birth_date(client: TestClient) -> None:
     assert saved["birth_date"] == "1994-08-02"
     assert saved["diet"] == "vegetarian"
     assert client.put("/api/profile", json={"birth_date": "2024-01-01"}).status_code == 422
+
+
+def test_the_analysis_knows_the_diet(client: TestClient, fake: FakeOpenRouter, add_meal) -> None:
+    client.put("/api/profile", json={"diet": "vegetarian", "avoid": "Laktose", "weight_kg": 71})
+    add_meal()
+    sent = str(fake.requests[-1])
+    assert "Ernährungsweise: vegetarisch" in sent
+    assert "Laktose" in sent
+    assert "71" not in sent.split("base64")[0]  # body data stay here
 
 
 def test_every_login_has_its_own_profile_and_diary(client: TestClient, add_meal) -> None:

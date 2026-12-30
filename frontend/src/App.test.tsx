@@ -132,11 +132,12 @@ describe("new meal", () => {
     const sheet = await screen.findByRole("dialog", { name: "Neue Mahlzeit" });
     expect(within(sheet).getByAltText("Dein Foto")).toHaveAttribute("src", "blob:preview");
     await user.type(within(sheet).getByLabelText(/Hinweis/), "mit Hafermilch");
+    await user.type(within(sheet).getByLabelText(/Gewicht/), "320");
     await user.click(within(sheet).getByRole("button", { name: "Snack" }));
     await user.click(within(sheet).getByRole("button", { name: "Speichern und analysieren" }));
     await waitFor(() => expect(server.of("POST /meals")).toHaveLength(1));
     const body = server.of("POST /meals")[0]?.body as FormData;
-    expect(body.get("note")).toBe("mit Hafermilch");
+    expect(body.get("note")).toBe("Insgesamt gewogen: 320 g. mit Hafermilch");
     expect(body.get("meal_type")).toBe("snack");
     expect((body.get("photo") as File).size).toBe(4);
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());

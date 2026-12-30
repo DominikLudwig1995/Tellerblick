@@ -101,14 +101,15 @@ def _finish_call(session: Session, call_id: int, cost: float) -> None:
         session.add(call)
 
 
-def _start(engine: Engine, settings: Settings, meal_id: int) -> tuple[int, bytes | None, str] | None:
+def _start(engine: Engine, settings: Settings, meal_id: int) -> tuple[int, bytes | None, str, Profile] | None:
     with Session(engine) as session:
         meal = session.get(Meal, meal_id)
         if meal is None:
             return None
         call = book_call(session, settings, meal.user, "meal")
         photo = session.get(Photo, meal_id)
-        return call.id or 0, photo.full if photo else None, meal.note
+        profile = get_profile(session, meal.user)
+        return call.id or 0, photo.full if photo else None, meal.note, profile
 
 
 def _store(
@@ -149,8 +150,8 @@ async def analyze_meal(engine: Engine, settings: Settings, ai: OpenRouter, meal_
         started = await run_in_threadpool(_start, engine, settings, meal_id)
         if started is None:
             return
-        call_id, photo, note = started
-        result, cost = await ai.analyze(photo, note)
+        call_id, photo, note, profile = started
+        result, cost = await ai.analyze(photo, note, profile.diet, profile.avoid)
         await run_in_threadpool(_store, engine, settings, meal_id, call_id, result, cost)
     except AiError as exc:
         log.warning("meal %s: %s", meal_id, exc)
