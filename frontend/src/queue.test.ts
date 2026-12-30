@@ -59,6 +59,16 @@ test("two flushes at the same time send only once", async () => {
   expect(server.of("POST /meals")).toHaveLength(1);
 });
 
+test("a call during a failing attempt causes another one", async () => {
+  let attempts = 0;
+  serve({ "POST /meals": () => (++attempts === 1 ? new TypeError("offline") : meal()) });
+  await queue.add(waiting("a"));
+  const [first, second] = await Promise.all([flush(), flush()]);
+  expect(first).toEqual({ sent: 1, rejected: [], stopped: null });
+  expect(second).toBe(first);
+  expect(attempts).toBe(2);
+});
+
 test("an unknown error stops without losing anything", async () => {
   vi.spyOn(api, "create").mockRejectedValue(new Error("?"));
   await queue.add(waiting("a"));

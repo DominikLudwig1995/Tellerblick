@@ -7,6 +7,12 @@ Nährwerte aus, bewertet die Mahlzeit von gesund bis ungesund und sagt dir, was 
 on OpenRouter estimates ingredients and amounts, the app calculates 25 nutrients, a health score and advice.
 `docker compose up -d` and an OpenRouter key are all you need.*
 
+<p>
+  <img src="docs/heute.jpg" width="32%" alt="Tagesübersicht mit Kalorienring und Mahlzeiten">
+  <img src="docs/mahlzeit.jpg" width="32%" alt="Bewertung einer Mahlzeit">
+  <img src="docs/woche.jpg" width="32%" alt="Wochenübersicht">
+</p>
+
 ## Was die App kann
 
 - **Foto statt Tippen:** ein Tipp auf den Auslöser öffnet die Kamera. Galerie und Beschreibung in Worten gehen auch.
