@@ -43,9 +43,10 @@ export interface FlushResult {
 }
 
 let running: Promise<FlushResult> | null = null;
+let again = false;
 
-async function send(): Promise<FlushResult> {
-  const result: FlushResult = { sent: 0, rejected: [], stopped: null };
+async function send(result: FlushResult): Promise<void> {
+  result.stopped = null;
   // Again from the start until it is empty: something may have been added meanwhile.
   for (let meals = await queue.all(); meals.length && !result.stopped; meals = await queue.all()) {
     for (const meal of meals) {
@@ -62,13 +63,25 @@ async function send(): Promise<FlushResult> {
       await queue.remove(meal.clientId);
     }
   }
-  return result;
 }
 
-/** Sends everything that waits; calls while it runs share the same run. */
+async function loop(): Promise<FlushResult> {
+  const result: FlushResult = { sent: 0, rejected: [], stopped: null };
+  try {
+    // "Back online" or a new meal may arrive while an attempt is ending: then one more round.
+    do {
+      again = false;
+      await send(result);
+    } while (again);
+    return result;
+  } finally {
+    running = null; // in the same step as the check above, so no call gets lost in between
+  }
+}
+
+/** Sends everything that waits. Calls while it runs share the same run and cause one more round. */
 export function flush(): Promise<FlushResult> {
-  running ??= send().finally(() => {
-    running = null;
-  });
+  if (running) again = true;
+  else running = loop();
   return running;
 }

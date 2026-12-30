@@ -154,6 +154,19 @@ describe("new meal", () => {
     await waitFor(() => expect(screen.queryByText(/Eine Mahlzeit wartet/)).not.toBeInTheDocument());
   });
 
+  test("keeps trying while something waits", async () => {
+    const server = serve({ "POST /meals": new TypeError("offline") });
+    start();
+    await user.upload(await screen.findByTestId("camera"), photo());
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setInterval", "clearInterval"] });
+    await user.click(await button("Speichern und analysieren"));
+    expect(await screen.findByText(/Eine Mahlzeit wartet/)).toBeInTheDocument();
+    server.routes["POST /meals"] = meal();
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    vi.useRealTimers();
+    await waitFor(() => expect(screen.queryByText(/Eine Mahlzeit wartet/)).not.toBeInTheDocument());
+  });
+
   test("described in words", async () => {
     const server = serve({ "POST /meals": fail(422, "Zu kurz") });
     start();

@@ -82,6 +82,13 @@ export function App() {
     };
   }, [sync, changed]);
 
+  // Reaching the server again (home network, VPN) does not always raise an "online" event.
+  useEffect(() => {
+    if (!waiting.length) return;
+    const timer = setInterval(() => void sync(), 30_000);
+    return () => clearInterval(timer);
+  }, [waiting.length, sync]);
+
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(""), 5000);
