@@ -40,6 +40,7 @@ class Profile(SQLModel, table=True):
     diet: str = "omnivore"  # omnivore, vegetarian, vegan
     avoid: str = ""  # allergies and dislikes, free text
     kcal_target: int | None = None
+    goal_weight_kg: float | None = None
 
 
 class Meal(SQLModel, table=True):
@@ -75,6 +76,10 @@ class MealItem(SQLModel, table=True):
     category: str = "other"
     nova: int = 1  # degree of processing, 1 (raw) to 4 (ultra processed)
     per_100g: dict[str, float] = Field(default_factory=dict, sa_column=Column(JSON, nullable=False))
+    # NULL in all three: entered before the columns existed
+    food_code: str | None = None  # entry of the nutrient table, empty: values estimated by the model
+    recognized: str | None = None  # name the model used before the person picked another food
+    corrected: bool | None = None  # the person set the amount
 
 
 class Photo(SQLModel, table=True):
@@ -108,3 +113,53 @@ class CoachPlan(SQLModel, table=True):
     created_at: datetime = Field(default_factory=now, sa_column=Column(UtcDateTime, nullable=False))
     intro: str = ""
     ideas: list[dict[str, object]] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+
+
+class Weight(SQLModel, table=True):
+    __table_args__ = (UniqueConstraint("user", "day"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    user: str = Field(index=True, max_length=120)
+    day: date
+    kg: float
+
+
+class Sport(SQLModel, table=True):
+    id: int | None = Field(default=None, primary_key=True)
+    user: str = Field(index=True, max_length=120)
+    day: date = Field(index=True)
+    created_at: datetime = Field(default_factory=now, sa_column=Column(UtcDateTime, nullable=False))
+    kind: str  # key of body.SPORTS
+    minutes: int
+    kcal: int  # fixed when entered: a later change of weight does not rewrite the past
+
+
+class ReminderSettings(SQLModel, table=True):
+    user: str = Field(primary_key=True, max_length=120)
+    meal_time: str | None = None  # "13:00", empty: off
+    week: bool = False
+
+
+class ReminderLog(SQLModel, table=True):
+    """One row per message: two instances run, but only one of them can write it."""
+
+    user: str = Field(primary_key=True, max_length=120)
+    day: date = Field(primary_key=True)
+    kind: str = Field(primary_key=True, max_length=20)
+
+
+class PushDevice(SQLModel, table=True):
+    """A browser that agreed to notifications."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    user: str = Field(index=True, max_length=120)
+    endpoint: str = Field(unique=True, max_length=1000)
+    p256dh: str
+    auth: str
+
+
+class AppKey(SQLModel, table=True):
+    """Keys the app creates for itself."""
+
+    name: str = Field(primary_key=True, max_length=40)
+    value: str

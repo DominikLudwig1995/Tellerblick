@@ -16,6 +16,7 @@ import {
   Skeleton,
   useLoad,
 } from "../ui";
+import { BodyBox } from "./Body";
 
 export interface TodayProps {
   day: string;
@@ -25,9 +26,11 @@ export interface TodayProps {
   version: number;
   pickPhoto: () => void;
   describe: () => void;
+  changed: () => void;
+  say: (text: string) => void;
 }
 
-export function Today({ day, setDay, open, waiting, version, pickPhoto, describe }: TodayProps) {
+export function Today({ day, setDay, open, waiting, version, pickPhoto, describe, changed, say }: TodayProps) {
   const today = isoDay(new Date());
   const { data, error, reload } = useLoad(() => api.day(day), `${day}/${version}`, (d) => (d.pending ? 2000 : null));
   // Keeps the last numbers on the screen while the next ones load.
@@ -61,6 +64,11 @@ export function Today({ day, setDay, open, waiting, version, pickPhoto, describe
         <>
           <Plate values={values} target={target} />
           <MacroLegend rows={view.nutrients} />
+          {view.burned > 0 && (
+            <p className="burned">
+              Durch Sport ist dein Ziel um <strong>{view.burned.toLocaleString("de-DE")} kcal</strong> höher.
+            </p>
+          )}
         </>
       )}
 
@@ -92,6 +100,8 @@ export function Today({ day, setDay, open, waiting, version, pickPhoto, describe
           </p>
         )}
       </Section>
+
+      {view && <BodyBox key={day} {...{ day, version, changed, say }} sports={view.sports} />}
 
       {view?.score && (
         <Section title="So gesund war es" aside={<ScoreBadge score={view.score.value} large />}>

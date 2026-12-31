@@ -3,6 +3,7 @@ import { api, type ApiError } from "../api";
 import { amount, localInput, MEAL_TYPES } from "../lib";
 import type { MealDetail, MealItem, MealType } from "../types";
 import { Icon, Problem, Reasons, ScoreBadge, Section, Sheet, Skeleton, useLoad } from "../ui";
+import { FoodPicker } from "./FoodPicker";
 
 const FACTS = [
   ["protein", "Eiweiß"],
@@ -196,27 +197,37 @@ function Result({ meal, change, set }: ResultProps) {
         ))}
       </dl>
       <Reasons reasons={meal.reasons} />
-      <Section title="Bestandteile" aside={<small>Menge antippen zum Ändern</small>}>
+      <Section title="Bestandteile" aside={<small>Zum Ändern antippen</small>}>
         <ul className="items">
           {meal.items.map((item) => (
             <Row
-              key={`${item.id}/${item.grams}`}
+              key={`${item.id}/${item.grams}/${item.name}`}
               item={item}
               save={(grams) => change(async () => set(await api.patchItem(meal.id, item.id, { grams })))}
+              replace={(food_code) => change(async () => set(await api.patchItem(meal.id, item.id, { food_code })))}
               remove={() => change(async () => set(await api.removeItem(meal.id, item.id)))}
             />
           ))}
         </ul>
         <p className="fine">
-          Geschätzt aus {meal.has_photo ? "dem Foto" : "der Beschreibung"}, Sicherheit{" "}
-          {Math.round(meal.confidence * 100)} %.
+          Mengen geschätzt aus {meal.has_photo ? "dem Foto" : "der Beschreibung"}, Sicherheit{" "}
+          {Math.round(meal.confidence * 100)} %. Nährwerte je 100 g aus dem Bundeslebensmittelschlüssel, außer bei
+          Zutaten mit dem Hinweis „geschätzt“.
         </p>
       </Section>
     </>
   );
 }
 
-function Row({ item, save, remove }: { item: MealItem; save: (grams: number) => void; remove: () => void }) {
+interface RowProps {
+  item: MealItem;
+  save: (grams: number) => void;
+  replace: (code: string) => void;
+  remove: () => void;
+}
+
+function Row({ item, save, replace, remove }: RowProps) {
+  const [picking, setPicking] = useState(false);
   const [grams, setGrams] = useState(String(item.grams));
   function commit() {
     const value = Number(grams.replace(",", "."));
@@ -224,12 +235,21 @@ function Row({ item, save, remove }: { item: MealItem; save: (grams: number) => 
       if (value !== item.grams) save(value);
     } else setGrams(String(item.grams));
   }
+  if (picking) {
+    return (
+      <li>
+        <FoodPicker name={item.name} pick={(food) => replace(food.code)} close={() => setPicking(false)} />
+      </li>
+    );
+  }
   return (
     <li>
-      <span>
+      <button className="item-name" onClick={() => setPicking(true)} aria-label={`${item.name} austauschen`}>
         <strong>{item.name}</strong>
-        <small>{item.kcal} kcal</small>
-      </span>
+        <small>
+          {item.kcal} kcal{item.source ? "" : ", geschätzt"}
+        </small>
+      </button>
       <label>
         <input
           inputMode="decimal"

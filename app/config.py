@@ -24,6 +24,9 @@ class Settings:
     user_aliases: str = ""
     timezone: str = "Europe/Berlin"
     max_upload_mb: int = 15
+    # Reminders on the phone. The push services want an address they can turn to: "mailto:..." or a website.
+    reminders: bool = True
+    push_contact: str = "https://github.com/DominikLudwig1995/Tellerblick"
 
     @property
     def aliases(self) -> dict[str, str]:

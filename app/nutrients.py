@@ -330,9 +330,9 @@ def energy_target(p: ProfileLike, day: date) -> int:
     return max(1200, int(round(kcal, -1)))
 
 
-def targets(p: ProfileLike, day: date) -> dict[str, float]:
-    """Daily target (or limit) per nutrient for this person."""
-    kcal = energy_target(p, day)
+def targets(p: ProfileLike, day: date, burned: int = 0) -> dict[str, float]:
+    """Daily target (or limit) per nutrient for this person. Sport raises the energy and what depends on it."""
+    kcal = energy_target(p, day) + burned
     result: dict[str, float] = {}
     for n in NUTRIENTS:
         if p.sex == "m":

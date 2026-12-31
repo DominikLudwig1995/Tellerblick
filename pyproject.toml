@@ -4,6 +4,7 @@ version = "1.0.0"
 description = "Food diary as a phone app: photograph a meal, get nutrients, a health score and advice."
 requires-python = ">=3.13"
 dependencies = [
+    "cryptography>=46.0.0",
     "fastapi>=0.170.6",
     "httpx>=0.29.0",
     "pillow>=13.0.0",

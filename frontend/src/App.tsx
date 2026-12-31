@@ -135,7 +135,8 @@ export function App() {
       <main key={tab}>
         {tab === "heute" && (
           <Today
-            {...{ day, setDay, open, waiting, version }}
+            {...{ day, setDay, open, waiting, version, changed }}
+            say={setToast}
             pickPhoto={() => gallery.current?.click()}
             describe={() => {
               setFile(null);
@@ -167,7 +168,16 @@ export function App() {
       <input ref={camera} hidden type="file" accept="image/*" capture="environment" onChange={picked} data-testid="camera" />
       <input ref={gallery} hidden type="file" accept="image/*" onChange={picked} data-testid="gallery" />
 
-      {sheet === "neu" && <Capture file={file} close={close} save={save} />}
+      {sheet === "neu" && <Capture
+          file={file}
+          close={close}
+          save={save}
+          repeated={(title) => {
+            changed();
+            setToast(`${title} ist eingetragen.`);
+            close();
+          }}
+        />}
       {/^\d+$/.test(sheet) && <MealSheet key={sheet} id={Number(sheet)} {...{ close, changed }} say={setToast} />}
       {toast && (
         <div className="toast" role="status" onClick={() => setToast("")}>

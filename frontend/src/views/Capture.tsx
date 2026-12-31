@@ -1,17 +1,18 @@
 import { useEffect, useState } from "react";
-import type { NewMeal } from "../api";
+import { api, type ApiError, type NewMeal } from "../api";
 import { localInput, MEAL_TYPES, newId, photoTime, shrink } from "../lib";
 import type { MealType } from "../types";
-import { Sheet } from "../ui";
+import { Sheet, useLoad } from "../ui";
 
 export interface CaptureProps {
   /** null: describe the meal in words */
   file: File | null;
   close: () => void;
   save: (meal: NewMeal) => Promise<void>;
+  repeated: (title: string) => void;
 }
 
-export function Capture({ file, close, save }: CaptureProps) {
+export function Capture({ file, close, save, repeated }: CaptureProps) {
   const [preview, setPreview] = useState("");
   const [note, setNote] = useState("");
   const [grams, setGrams] = useState("");
@@ -41,6 +42,20 @@ export function Capture({ file, close, save }: CaptureProps) {
     }
   }
 
+  // Offline there is nothing to offer, the form works all the same
+  const { data: habits } = useLoad(() => api.habits(), "habits");
+
+  async function again(id: number, title: string) {
+    setBusy(true);
+    try {
+      await api.repeat(id);
+      repeated(title);
+    } catch (e) {
+      setError((e as ApiError).message);
+      setBusy(false);
+    }
+  }
+
   return (
     <Sheet label="Neue Mahlzeit" close={close}>
       {preview && <img className="hero" src={preview} alt="Dein Foto" />}
@@ -52,6 +67,23 @@ export function Capture({ file, close, save }: CaptureProps) {
         }}
       >
         <h1>{file ? "Sieht lecker aus" : "Was hast du gegessen?"}</h1>
+        {!file && habits && habits.dishes.length > 0 && (
+          <div className="often">
+            <h2>Oft gegessen</h2>
+            <ul>
+              {habits.dishes.map((d) => (
+                <li key={d.id}>
+                  <button type="button" disabled={busy} onClick={() => again(d.id, d.title)}>
+                    <strong>{d.title}</strong>
+                    <small>
+                      {d.grams} g, {d.kcal} kcal
+                    </small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <div className="fields">
           <label className="wide">
             {file ? "Hinweis (freiwillig)" : "Beschreibung"}

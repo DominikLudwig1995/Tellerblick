@@ -45,3 +45,22 @@ self.addEventListener("fetch", (event) => {
   }
   event.respondWith(fetch(request).then((r) => store(request, r)).catch(() => caches.match(request)));
 });
+
+self.addEventListener("push", (event) => {
+  const { title, body, url, tag } = event.data.json();
+  event.waitUntil(
+    self.registration.showNotification(title, { body, tag, icon: "/icon-192.png", lang: "de", data: { url } }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data.url, location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window" }).then(async ([open]) => {
+      if (!open) return self.clients.openWindow(url);
+      await open.navigate(url).catch(() => undefined);
+      return open.focus();
+    }),
+  );
+});

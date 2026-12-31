@@ -1,4 +1,19 @@
-import type { Coach, Config, DaySummary, Filters, Meal, MealDetail, MealType, Profile, WeekSummary } from "./types";
+import type {
+  BodyData,
+  Coach,
+  Config,
+  DaySummary,
+  Filters,
+  FoodHit,
+  Habits,
+  Meal,
+  MealDetail,
+  MealType,
+  Profile,
+  Reminders,
+  Sport,
+  WeekSummary,
+} from "./types";
 
 export type ErrorKind = "offline" | "login" | "rejected" | "server";
 
@@ -82,10 +97,20 @@ export const api = {
   remove: (id: number) => request<void>(`/meals/${id}`, { method: "DELETE" }),
   analyze: (id: number, note: string) => request<Meal>(`/meals/${id}/analyze`, json("POST", { note })),
   repeat: (id: number) => request<Meal>(`/meals/${id}/repeat`, { method: "POST" }),
-  patchItem: (id: number, item: number, body: { grams?: number; name?: string }) =>
+  patchItem: (id: number, item: number, body: { grams?: number; food_code?: string }) =>
     request<MealDetail>(`/meals/${id}/items/${item}`, json("PATCH", body)),
   removeItem: (id: number, item: number) =>
     request<MealDetail>(`/meals/${id}/items/${item}`, { method: "DELETE" }),
+  foods: (q: string) => request<FoodHit[]>(`/foods?${new URLSearchParams({ q })}`),
+  habits: () => request<Habits>("/habits"),
+  body: () => request<BodyData>("/body"),
+  saveWeight: (day: string, kg: number) => request<void>(`/weight/${day}`, json("PUT", { kg })),
+  addSport: (body: Pick<Sport, "day" | "kind" | "minutes">) => request<Sport>("/sport", json("POST", body)),
+  removeSport: (id: number) => request<void>(`/sport/${id}`, { method: "DELETE" }),
+  reminders: () => request<Reminders>("/reminders"),
+  saveReminders: (body: Pick<Reminders, "meal_time" | "week">) => request<void>("/reminders", json("PUT", body)),
+  addDevice: (body: PushSubscriptionJSON) => request<void>("/reminders/device", json("POST", body)),
+  testReminder: () => request<{ sent: number }>("/reminders/test", { method: "POST" }),
   coach: () => request<Coach | null>("/coach"),
   makeCoach: () => request<Coach>("/coach", { method: "POST" }),
   profile: () => request<Profile>("/profile"),

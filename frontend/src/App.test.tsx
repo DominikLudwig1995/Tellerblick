@@ -41,7 +41,7 @@ describe("today", () => {
     expect(await button("Tag vor")).toBeDisabled();
     await user.click(await button("Tag zurück"));
     await heading("Gestern");
-    await waitFor(() => expect(server.calls.at(-1)?.url.search).toBe(`?date=${addDays(today, -1)}`));
+    await waitFor(() => expect(server.of("GET /summary/day").at(-1)?.url.search).toBe(`?date=${addDays(today, -1)}`));
     expect(await screen.findByText(/Noch nichts eingetragen/)).toBeInTheDocument();
     expect(await button("Tag vor")).toBeEnabled();
   });

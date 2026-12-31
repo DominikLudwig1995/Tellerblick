@@ -19,11 +19,17 @@ on OpenRouter estimates ingredients and amounts, the app calculates 25 nutrients
 - **Funktioniert ohne Netz:** Fotos warten auf dem Handy und werden gesendet, sobald der Server erreichbar ist.
 - **25 Nährwerte** je Zutat, Mahlzeit, Tag und Woche: Energie, Eiweiß, Fett, Zucker, Ballaststoffe, Salz, Omega 3,
   11 Vitamine und 6 Mineralstoffe.
+- **Amtliche Nährwerte:** die KI erkennt Zutat und Menge, die Werte je 100 g kommen aus dem
+  Bundeslebensmittelschlüssel mit 7.140 Lebensmitteln. Nur was dort fehlt, wird geschätzt und ist so markiert.
 - **Bewertung von 0 bis 100** mit Begründung. Sie wird gerechnet und nicht von der KI geraten: Gleiches Essen bekommt
   immer die gleiche Punktzahl.
 - **Empfehlungen:** was fehlt, welche Lebensmittel mehrere Lücken auf einmal schließen, was zu viel war. Auf Wunsch
   drei Ideen für die nächste Mahlzeit, passend zu Ernährungsweise und Unverträglichkeiten.
-- **Korrigieren:** Menge antippen und ändern, Zutat entfernen, Hinweis geben und neu analysieren.
+- **Korrigieren:** Menge ändern, Zutat austauschen oder entfernen, Hinweis geben und neu analysieren.
+- **Lernt mit:** korrigierte Mengen und ausgetauschte Zutaten gelten beim nächsten Foto. Was du oft isst, trägst du mit
+  einem Tipp und ohne KI wieder ein.
+- **Gewicht und Sport:** Verlauf mit Trend und Zielgewicht. Sport erhöht das Kalorienziel des Tages.
+- **Erinnerungen** aufs Handy: heute noch nichts eingetragen, oder was diese Woche fehlt und worin es steckt.
 - **Verlauf mit Filtern:** Suche nach Gericht oder Zutat, Zeitraum, Mahlzeit, Bewertung, Favoriten. Export als CSV.
 - Heller und dunkler Modus, installierbar auf Android und iPhone.
 
@@ -69,6 +75,8 @@ Reverse Proxy mit Zertifikat (Caddy, Traefik, nginx) oder nutze `tailscale serve
 | `USER_ALIASES` | leer | Mehrere Anmeldungen, ein Tagebuch: `anna_mail.example=anna`. |
 | `TIMEZONE` | `Europe/Berlin` | Bestimmt, wann ein Tag beginnt. |
 | `MAX_UPLOAD_MB` | `15` | Größtes erlaubtes Foto. |
+| `REMINDERS` | `true` | Erinnerungen anbieten und versenden. |
+| `PUSH_CONTACT` | Adresse des Projekts | Kontakt für die Push-Dienste, `mailto:...` oder eine Webseite. |
 
 Setze `AUTH_HEADER` nur, wenn der Proxy diesen Header selbst setzt, eine Angabe von außen überschreibt und die App
 nicht am Proxy vorbei erreichbar ist.
@@ -77,8 +85,11 @@ nicht am Proxy vorbei erreichbar ist.
 
 ## Datenschutz
 
-- An OpenRouter gehen das verkleinerte Foto ohne Standort und Metadaten sowie dein Hinweis. Für Ideen zusätzlich
-  Gerichte, Lücken, Ernährungsweise und Unverträglichkeiten. Name und Körperdaten bleiben auf dem Server.
+- An OpenRouter gehen das verkleinerte Foto ohne Standort und Metadaten, dein Hinweis, Ernährungsweise,
+  Unverträglichkeiten und deine korrigierten Mengen. Für Ideen
+  zusätzlich Gerichte und Lücken. Name und Körperdaten bleiben auf dem Server.
+- Erinnerungen laufen über den Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft). Der Inhalt ist
+  verschlüsselt, der Dienst sieht nur, dass eine Nachricht kommt.
 - Fotos und Werte liegen nur in deiner Datenbank. Löschen entfernt Mahlzeit, Zutaten und Foto endgültig.
 
 ## So wird bewertet
@@ -127,10 +138,17 @@ Oberfläche.
 | `app/main.py` | HTTP-Schnittstelle |
 | `app/service.py` | Analyse im Hintergrund, Tageslimit |
 | `app/ai.py` | OpenRouter: Prompts, Schema, Prüfung der Antworten |
+| `app/foods.py`, `app/foods.csv.gz` | Nährwerttabelle und Zuordnung |
+| `app/habits.py`, `app/body.py` | Gelerntes, Gewicht und Sport |
+| `app/reminders.py`, `app/push.py` | Erinnerungen und verschlüsselter Versand |
 | `app/scoring.py`, `app/nutrients.py`, `app/summary.py` | Bewertung, Zielwerte, Tag und Woche |
 | `frontend/src/queue.ts` | Warteschlange für Fotos ohne Netz |
 | `frontend/src/views/` | Ansichten |
 
 ## Lizenz
 
-[MIT](LICENSE)
+Code: [MIT](LICENSE)
+
+Nährwertdaten in `app/foods.csv.gz`: Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0,
+[blsdb.de](https://blsdb.de), Lizenz [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.de). Änderungen: Auswahl
+von 25 Nährstoffen, Vitamin B6 in Milligramm umgerechnet, Werte gerundet. Neu erzeugen mit `scripts/foods.py`.
