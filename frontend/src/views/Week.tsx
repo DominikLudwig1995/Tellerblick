@@ -3,6 +3,7 @@ import { api } from "../api";
 import { addDays, dayLabel, isoDay, shortDate, tone, weekday } from "../lib";
 import type { ShortMeal, WeekSummary } from "../types";
 import { AdviceList, Icon, NutrientTable, Problem, Reasons, ScoreBadge, Section, Skeleton, useLoad } from "../ui";
+import { WeightCard } from "./Body";
 
 export interface WeekProps {
   open: (id: number) => void;
@@ -51,8 +52,8 @@ export function Week({ open, showDay, version }: WeekProps) {
                   <dd>{data.meals}</dd>
                 </div>
                 <div>
-                  <dt>Tage gezählt</dt>
-                  <dd>{data.days_counted}</dd>
+                  <dt>kcal durch Sport</dt>
+                  <dd>{data.burned.toLocaleString("de-DE")}</dd>
                 </div>
               </dl>
               {data.score && (
@@ -70,9 +71,14 @@ export function Week({ open, showDay, version }: WeekProps) {
               </Section>
               <Section title="Durchschnitt pro Tag">
                 <NutrientTable rows={data.nutrients} />
+                <p className="fine">
+                  {data.days_counted === 1 ? "Ein Tag" : `${data.days_counted} Tage`} mit Einträgen gezählt. Sport hebt das
+                  Kalorienziel an.
+                </p>
               </Section>
             </>
           )}
+          <WeightCard version={version} />
         </>
       )}
     </>

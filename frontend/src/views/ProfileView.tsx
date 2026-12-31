@@ -3,6 +3,7 @@ import { api, type ApiError } from "../api";
 import type { Profile } from "../types";
 import { InstallCard } from "../install";
 import { Problem, Section, Skeleton, useLoad } from "../ui";
+import { RemindersCard } from "./Reminders";
 
 const SEX = { f: "Frau", m: "Mann", x: "Divers" };
 const ACTIVITY = { low: "Meist sitzend", medium: "Etwas Bewegung", high: "Sehr aktiv" };
@@ -14,6 +15,7 @@ type Form = Omit<Profile, "kcal_calculated">;
 export function ProfileView({ say, changed }: { say: (text: string) => void; changed: () => void }) {
   const profile = useLoad(() => api.profile(), "profile");
   const config = useLoad(() => api.config(), "config");
+  const habits = useLoad(() => api.habits(), "habits");
   const [form, setForm] = useState<Form | null>(null);
   useEffect(() => {
     if (profile.data) {
@@ -108,6 +110,22 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
           </div>
           {choice("activity", "Alltag", ACTIVITY)}
           {choice("goal", "Ziel", GOAL)}
+          {form.goal !== "keep" && (
+            <div className="fields">
+              <label className="wide">
+                Zielgewicht in kg (freiwillig)
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={30}
+                  max={350}
+                  step={0.1}
+                  value={form.goal_weight_kg ?? ""}
+                  onChange={(e) => change({ goal_weight_kg: e.target.valueAsNumber || null })}
+                />
+              </label>
+            </div>
+          )}
           {choice("diet", "Ernährung", DIET)}
           <div className="fields">
             <label className="wide">
@@ -134,6 +152,20 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
           </div>
           <button className="button primary">Speichern</button>
         </form>
+      )}
+      <RemindersCard say={say} />
+      {habits.data && habits.data.portions.length > 0 && (
+        <Section title="Aus deinen Korrekturen gelernt">
+          <dl className="plain-list">
+            {habits.data.portions.slice(0, 8).map((p) => (
+              <div key={p.name}>
+                <dt>{p.name}</dt>
+                <dd>meist {p.grams} g</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="fine">Diese Mengen nimmt die KI beim nächsten Foto an, wenn nichts dagegen spricht.</p>
+        </Section>
       )}
       <InstallCard />
       {config.data && (
@@ -165,6 +197,10 @@ export function ProfileView({ say, changed }: { say: (text: string) => void; cha
           <p className="fine">
             Werte aus Fotos sind Schätzungen und ersetzen keine Ernährungsberatung oder ärztlichen Rat. Die Zielwerte
             orientieren sich an den D-A-CH-Referenzwerten für gesunde Erwachsene.
+          </p>
+          <p className="fine">
+            Nährwertdaten: Max Rubner-Institut (2025), <a href="https://blsdb.de">Bundeslebensmittelschlüssel (BLS)</a>,
+            Version 4.0, Lizenz CC BY 4.0. Auswahl und Umrechnung der Werte: Tellerblick.
           </p>
         </Section>
       )}

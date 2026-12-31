@@ -87,11 +87,16 @@ def _score(items: Sequence[MealItem]) -> dict[str, object] | None:
 
 
 def day_summary(
-    day: date, today: date, meals: Sequence[Meal], items: Sequence[MealItem], profile: Profile
+    day: date,
+    today: date,
+    meals: Sequence[Meal],
+    items: Sequence[MealItem],
+    profile: Profile,
+    burned: int = 0,
 ) -> dict[str, object]:
     done = [m for m in meals if m.status == "done"]
     totals = nutrients.add([m.nutrients for m in done])
-    targets = nutrients.targets(profile, day)
+    targets = nutrients.targets(profile, day, burned)
     table = rows(totals, targets)
     return {
         "date": day.isoformat(),
@@ -99,6 +104,7 @@ def day_summary(
         "running": day == today,
         "meals": len(done),
         "pending": sum(m.status == "pending" for m in meals),
+        "burned": burned,
         "score": _score(items),
         "nutrients": table,
         "advice": advice(table, profile.diet) if done else {"gaps": [], "limits": [], "foods": []},
@@ -112,12 +118,14 @@ def week_summary(
     items: Sequence[MealItem],
     profile: Profile,
     tz: ZoneInfo,
+    burned: dict[date, int] | None = None,
 ) -> dict[str, object]:
     done = [m for m in meals if m.status == "done"]
     by_meal: dict[int | None, list[MealItem]] = {}
     for item in items:
         by_meal.setdefault(item.meal_id, []).append(item)
-    targets = nutrients.targets(profile, monday)
+    burned = burned or {}
+    counted: list[date] = []
     days = []
     finished: list[dict[str, float]] = []
     for offset in range(7):
@@ -130,14 +138,19 @@ def week_summary(
                 "date": day.isoformat(),
                 "meals": len(of_day),
                 "kcal": round(totals["kcal"]),
+                "burned": burned.get(day, 0),
                 "score": score["value"] if score else None,
             }
         )
         if of_day and day != today:
             finished.append(totals)
+            counted.append(day)
     # The average uses finished days with entries. Only when there are none (first day of use) today counts.
     basis = finished or [nutrients.add([m.nutrients for m in done])] if done else []
     average = {k: v / len(basis) for k, v in nutrients.add(basis).items()} if basis else {}
+    # Intake and sport are compared over the same days
+    extra = round(sum(burned.get(d, 0) for d in counted or [today]) / max(1, len(counted)))
+    targets = nutrients.targets(profile, monday, extra)
     table = rows(average, targets)
     rated = sorted((m for m in done if m.score is not None), key=lambda m: m.score or 0)
 
@@ -151,6 +164,7 @@ def week_summary(
         "days_counted": len(basis),
         "meals": len(done),
         "kcal_target": targets["kcal"],
+        "burned": sum(burned.values()),
         "score": _score(items),
         "nutrients": table,
         "advice": advice(table, profile.diet) if basis else {"gaps": [], "limits": [], "foods": []},

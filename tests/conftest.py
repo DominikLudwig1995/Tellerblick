@@ -68,9 +68,15 @@ class FakeOpenRouter:
         self.answer: object = meal_answer()
         self.replies: list[httpx.Response | Exception] = []
         self.requests: list[dict[str, object]] = []
+        # Second question, which entry of the nutrient table it is: 0 for every line keeps the estimates
+        self.picks: object = "zero"
+        self.choose_reply: httpx.Response | None = None
+        self.chosen: list[dict[str, object]] = []
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
+        if body["response_format"]["json_schema"]["name"] == "choose":
+            return self.choose(body)
         self.requests.append(body)
         if self.replies:
             reply = self.replies.pop(0)
@@ -83,13 +89,27 @@ class FakeOpenRouter:
             200, json={"choices": [{"message": {"content": content}}], "usage": {"cost": 0.002}}
         )
 
+    def choose(self, body: dict[str, object]) -> httpx.Response:
+        self.chosen.append(body)
+        if self.choose_reply:
+            return self.choose_reply
+        lines = body["messages"][1]["content"][0]["text"].splitlines()  # type: ignore[index]
+        picks = [0] * len(lines) if self.picks == "zero" else self.picks
+        cost = 0.0 if self.picks == "zero" else 0.0001
+        content = json.dumps({"picks": picks})
+        return httpx.Response(
+            200, json={"choices": [{"message": {"content": content}}], "usage": {"cost": cost}}
+        )
+
     def client(self, settings: Settings) -> OpenRouter:
         return OpenRouter(settings, httpx.AsyncClient(transport=httpx.MockTransport(self.handler)), pause=0)
 
 
 @pytest.fixture
 def settings() -> Settings:
-    return Settings(database_url="sqlite://", openrouter_api_key="test-key", auth_header="Remote-User")
+    return Settings(
+        database_url="sqlite://", openrouter_api_key="test-key", auth_header="Remote-User", reminders=False
+    )
 
 
 @pytest.fixture

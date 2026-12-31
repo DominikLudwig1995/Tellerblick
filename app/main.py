@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import csv
 import io
 import logging
@@ -30,11 +32,24 @@ from sqlalchemy import func, or_, text
 from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
-from app import images, nutrients, scoring, service, summary
+from app import body as body_data
+from app import foods, habits, images, nutrients, push, reminders, scoring, service, summary
 from app.ai import AiError, OpenRouter
 from app.config import Settings, load
 from app.db import init_db, make_engine
-from app.models import AiCall, CoachPlan, Meal, MealItem, Photo, Profile, now
+from app.models import (
+    AiCall,
+    CoachPlan,
+    Meal,
+    MealItem,
+    Photo,
+    Profile,
+    PushDevice,
+    ReminderSettings,
+    Sport,
+    Weight,
+    now,
+)
 
 DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 MealType = Literal["breakfast", "lunch", "dinner", "snack"]
@@ -58,6 +73,7 @@ class ProfileIn(BaseModel):
     diet: nutrients.Diet = "omnivore"
     avoid: str = Field("", max_length=300)
     kcal_target: int | None = Field(None, ge=1200, le=6000)
+    goal_weight_kg: float | None = Field(None, ge=30, le=350)
 
 
 class MealPatch(BaseModel):
@@ -71,10 +87,36 @@ class MealPatch(BaseModel):
 class ItemPatch(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=120)
     grams: float | None = Field(None, gt=0, le=3000)
+    food_code: str | None = Field(None, min_length=1, max_length=20)
 
 
 class AnalyzeIn(BaseModel):
     note: str = Field("", max_length=1000)
+
+
+class WeightIn(BaseModel):
+    kg: float = Field(ge=30, le=350)
+
+
+class SportIn(BaseModel):
+    day: date
+    kind: str
+    minutes: int = Field(ge=1, le=1000)
+
+
+class RemindersIn(BaseModel):
+    meal_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    week: bool = False
+
+
+class DeviceKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class DeviceIn(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: DeviceKeys
 
 
 # --- dependencies ---------------------------------------------------------------------------------------------
@@ -131,6 +173,7 @@ def meal_out(meal: Meal) -> dict[str, object]:
 def meal_detail(session: Session, meal: Meal) -> dict[str, object]:
     items = service.items_of(session, [meal])
     score = scoring.score(items) if meal.status == "done" else None
+    table = foods.table().by_code
     return meal_out(meal) | {
         "items": [
             {
@@ -140,6 +183,8 @@ def meal_detail(session: Session, meal: Meal) -> dict[str, object]:
                 "category": i.category,
                 "nova": i.nova,
                 "kcal": round(i.per_100g.get("kcal", 0) * i.grams / 100),
+                # Name in the nutrient table, null: values estimated by the model
+                "source": table[i.food_code].name if i.food_code in table else None,
             }
             for i in items
         ],
@@ -188,6 +233,9 @@ def read_profile(settings: SettingsDep, session: SessionDep, user: UserDep) -> d
 def write_profile(
     body: ProfileIn, settings: SettingsDep, session: SessionDep, user: UserDep
 ) -> dict[str, object]:
+    before = session.get(Profile, user)
+    if before is None or before.weight_kg != body.weight_kg:
+        body_data.save_weight(session, user, now().astimezone(settings.tz).date(), body.weight_kg)
     session.merge(Profile(user=user, **body.model_dump()))
     session.commit()
     return read_profile(settings, session, user)
@@ -394,8 +442,18 @@ def patch_item(
     meal_id: int, item_id: int, body: ItemPatch, session: SessionDep, user: UserDep
 ) -> dict[str, object]:
     meal, item = own_item(session, user, meal_id, item_id)
-    for name, value in body.model_dump(exclude_none=True).items():
-        setattr(item, name, value)
+    if body.food_code:
+        food = foods.table().by_code.get(body.food_code)
+        if food is None:
+            raise HTTPException(422, "Dieses Lebensmittel gibt es nicht.")
+        item.recognized = item.recognized or item.name
+        item.name, item.food_code = food.name, food.code
+        item.per_100g = nutrients.clean(dict(food.per_100g))
+        item.category = foods.category(food, item.category)
+    if body.name:
+        item.name = body.name
+    if body.grams:
+        item.grams, item.corrected = body.grams, True
     session.add(item)
     service.refresh_totals(session, meal)
     session.commit()
@@ -422,8 +480,13 @@ def day(
     today = summary.local_day(now(), settings.tz)
     chosen = date or today
     meals, items = service.day_data(session, user, chosen, chosen, settings.tz)
-    result = summary.day_summary(chosen, today, meals, items, service.get_profile(session, user))
-    return result | {"entries": [meal_out(m) for m in meals]}
+    sports = body_data.sports_between(session, user, chosen, chosen)
+    burned = sum(s.kcal for s in sports)
+    result = summary.day_summary(chosen, today, meals, items, service.get_profile(session, user), burned)
+    return result | {
+        "entries": [meal_out(m) for m in meals],
+        "sports": [body_data.sport_out(s) for s in sports],
+    }
 
 
 @api.get("/summary/week")
@@ -433,8 +496,11 @@ def week(
     today = summary.local_day(now(), settings.tz)
     chosen = date or today
     monday = chosen - timedelta(days=chosen.weekday())
-    meals, items = service.day_data(session, user, monday, monday + timedelta(days=6), settings.tz)
-    return summary.week_summary(monday, today, meals, items, service.get_profile(session, user), settings.tz)
+    sunday = monday + timedelta(days=6)
+    meals, items = service.day_data(session, user, monday, sunday, settings.tz)
+    burned = body_data.burned_by_day(session, user, monday, sunday)
+    profile = service.get_profile(session, user)
+    return summary.week_summary(monday, today, meals, items, profile, settings.tz, burned)
 
 
 @api.get("/coach")
@@ -500,6 +566,144 @@ def export(settings: SettingsDep, session: SessionDep, user: UserDep) -> Respons
     )
 
 
+# --- foods and habits -----------------------------------------------------------------------------------------
+
+
+@api.get("/foods")
+def search_foods(
+    _: UserDep, q: Annotated[str, Query(min_length=2, max_length=100)]
+) -> list[dict[str, object]]:
+    return [
+        {"code": f.code, "name": f.name, "kcal": round(f.per_100g["kcal"])} for f in foods.table().search(q)
+    ]
+
+
+@api.get("/habits")
+def read_habits(session: SessionDep, user: UserDep) -> dict[str, object]:
+    return {"portions": habits.portions(session, user), "dishes": habits.dishes(session, user)}
+
+
+# --- weight and sport -----------------------------------------------------------------------------------------
+
+
+def not_in_future(day: date, settings: Settings) -> None:
+    if day > summary.local_day(now(), settings.tz):
+        raise HTTPException(422, "Dieser Tag liegt in der Zukunft.")
+
+
+@api.get("/body")
+def read_body(
+    settings: SettingsDep,
+    session: SessionDep,
+    user: UserDep,
+    days: Annotated[int, Query(ge=7, le=3700)] = 90,
+) -> dict[str, object]:
+    today = summary.local_day(now(), settings.tz)
+    profile = service.get_profile(session, user)
+    entries = body_data.weights(session, user, today - timedelta(days=days))
+    pace = body_data.trend(entries, today)
+    return {
+        "weights": [{"day": w.day, "kg": w.kg} for w in entries],
+        "current": profile.weight_kg,
+        "goal": profile.goal_weight_kg,
+        "trend": pace,
+        "goal_day": body_data.goal_day(profile.weight_kg, profile.goal_weight_kg, pace, today),
+        "kinds": [{"kind": k, "label": label} for k, (label, _) in body_data.SPORTS.items()],
+    }
+
+
+@api.put("/weight/{day}", status_code=204)
+def write_weight(
+    day: date, body: WeightIn, settings: SettingsDep, session: SessionDep, user: UserDep
+) -> None:
+    not_in_future(day, settings)
+    body_data.save_weight(session, user, day, body.kg)
+    session.commit()
+
+
+@api.delete("/weight/{day}", status_code=204)
+def delete_weight(day: date, session: SessionDep, user: UserDep) -> None:
+    entry = session.exec(select(Weight).where(Weight.user == user, Weight.day == day)).first()
+    if entry is None:
+        raise HTTPException(404, "Für diesen Tag gibt es kein Gewicht.")
+    session.delete(entry)
+    session.flush()
+    body_data.use_newest(session, user)
+    session.commit()
+
+
+@api.post("/sport", status_code=201)
+def add_sport(body: SportIn, settings: SettingsDep, session: SessionDep, user: UserDep) -> dict[str, object]:
+    not_in_future(body.day, settings)
+    if body.kind not in body_data.SPORTS:
+        raise HTTPException(422, "Diese Sportart gibt es nicht.")
+    kcal = body_data.burned(body.kind, body.minutes, service.get_profile(session, user).weight_kg)
+    entry = Sport(user=user, kcal=kcal, **body.model_dump())
+    session.add(entry)
+    session.commit()
+    session.refresh(entry)
+    return body_data.sport_out(entry)
+
+
+@api.delete("/sport/{sport_id}", status_code=204)
+def delete_sport(sport_id: int, session: SessionDep, user: UserDep) -> None:
+    entry = session.get(Sport, sport_id)
+    if entry is None or entry.user != user:
+        raise HTTPException(404, "Diesen Eintrag gibt es nicht.")
+    session.delete(entry)
+    session.commit()
+
+
+# --- reminders ------------------------------------------------------------------------------------------------
+
+
+@api.get("/reminders")
+def read_reminders(settings: SettingsDep, session: SessionDep, user: UserDep) -> dict[str, object]:
+    wanted = session.get(ReminderSettings, user) or ReminderSettings(user=user)
+    devices = session.exec(select(func.count()).select_from(PushDevice).where(PushDevice.user == user)).one()
+    return {
+        "available": settings.reminders,
+        "key": push.public_text(push.private_key(session)) if settings.reminders else "",
+        "devices": devices,
+        "meal_time": wanted.meal_time,
+        "week": wanted.week,
+    }
+
+
+@api.put("/reminders", status_code=204)
+def write_reminders(body: RemindersIn, session: SessionDep, user: UserDep) -> None:
+    session.merge(ReminderSettings(user=user, **body.model_dump()))
+    session.commit()
+
+
+@api.post("/reminders/device", status_code=204)
+def add_device(body: DeviceIn, session: SessionDep, user: UserDep) -> None:
+    if not push.allowed(body.endpoint):
+        raise HTTPException(422, "Dieser Browser wird nicht unterstützt.")
+    try:
+        push.read_point(push.decode(body.keys.p256dh))
+        valid = len(push.decode(body.keys.auth)) == 16
+    except ValueError:
+        valid = False
+    if not valid:
+        raise HTTPException(422, "Die Anmeldung des Browsers ist ungültig.")
+    known = session.exec(select(PushDevice).where(PushDevice.endpoint == body.endpoint)).first()
+    # The same phone with another login: the messages follow the person who is logged in
+    device = known or PushDevice(user=user, endpoint=body.endpoint, p256dh="", auth="")
+    device.user, device.p256dh, device.auth = user, body.keys.p256dh, body.keys.auth
+    session.add(device)
+    session.commit()
+
+
+@api.post("/reminders/test")
+async def test_reminder(request: Request, settings: SettingsDep, user: UserDep) -> dict[str, int]:
+    today = summary.local_day(now(), settings.tz)
+    text = "So sehen deine Erinnerungen aus."
+    message = reminders.Message(user, "test", today, "Tellerblick", text, "/#/profil")
+    state = request.app.state
+    return {"sent": await reminders.deliver(state.engine, state.push, message)}
+
+
 # --- app ------------------------------------------------------------------------------------------------------
 
 
@@ -510,7 +714,18 @@ def create_app(settings: Settings | None = None, ai: OpenRouter | None = None, d
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         init_db(app.state.engine)
+        state = app.state
+        task = (
+            asyncio.create_task(reminders.loop(state.engine, settings, state.push))
+            if settings.reminders
+            else None
+        )
         yield
+        if task:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
+        await state.push.close()
         await app.state.ai.close()
         app.state.engine.dispose()
 
@@ -520,6 +735,7 @@ def create_app(settings: Settings | None = None, ai: OpenRouter | None = None, d
     app.state.settings = settings
     app.state.engine = make_engine(settings.database_url)
     app.state.ai = ai or OpenRouter(settings)
+    app.state.push = push.Push(settings.push_contact)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):  # type: ignore[no-untyped-def]

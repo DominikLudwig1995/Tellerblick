@@ -249,6 +249,38 @@ legend { font-size: 0.88rem; font-weight: 600; color: var(--soft); padding: 0; m
 .toolbar [aria-pressed="true"] { color: var(--middle); }
 .toolbar .danger { color: var(--bad); }
 
+.item-name { flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; }
+.picker { flex: 1; min-width: 0; padding: 6px 0; }
+.items .picker label { display: block; color: var(--soft); }
+.items .picker input { width: 100%; margin-top: 5px; text-align: left; }
+.picker ul { max-height: 300px; overflow-y: auto; margin: 6px 0; }
+.picker li { padding: 0; }
+.picker li button { width: 100%; min-height: 48px; padding: 6px 0; line-height: 1.25; }
+.picker small { display: block; }
+.often { margin-top: 18px; }
+.often ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.often button { width: 100%; height: 100%; min-height: 64px; background: var(--surface); border-radius: 18px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; line-height: 1.25; }
+
+/* weight, sport, reminders */
+.burned { text-align: center; color: var(--soft); margin-top: 10px; }
+.body-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: center; margin-top: 10px; }
+.body-row .button { margin: 0; }
+.weight-field { display: flex; align-items: center; gap: 8px; color: var(--ink); font-size: 1rem; }
+.weight-field input { flex: 1; min-width: 0; margin: 0; min-height: 50px; text-align: right; }
+.weight { margin: 10px 0; }
+.weight svg { display: block; width: 100%; overflow: visible; }
+.weight polyline { fill: none; stroke: var(--protein); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.weight circle { fill: var(--protein); }
+.weight .goal { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 5 5; }
+.weight figcaption { display: flex; justify-content: space-between; gap: 10px; color: var(--soft); font-size: 0.84rem; margin-top: 6px; }
+.quiet-line { color: var(--soft); }
+.switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; font-size: 1rem; color: var(--ink); }
+.switch small { display: block; font-weight: 450; }
+.switch input { flex: none; position: relative; width: 52px; height: 32px; min-height: 0; margin: 0; padding: 0; border-radius: 99px; background: var(--sunken); transition: background 0.2s; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 4px rgb(0 0 0 / 0.3); transition: transform 0.2s; }
+.switch input:checked { background: var(--protein); }
+.switch input:checked::after { transform: translateX(20px); }
+
 /* navigation */
 nav { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: 1fr 1fr 84px 1fr 1fr; justify-content: center; align-items: center; background: var(--surface); border-top: 1px solid var(--line); padding: 0 max(8px, calc(50vw - 280px)) env(safe-area-inset-bottom); height: calc(var(--nav) + env(safe-area-inset-bottom)); }
 nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: 100%; color: var(--soft); text-decoration: none; font-size: 0.78rem; font-weight: 600; }

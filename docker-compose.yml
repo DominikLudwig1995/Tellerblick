@@ -15,6 +15,8 @@ services:
       AUTH_HEADER: ${AUTH_HEADER:-}
       USER_ALIASES: ${USER_ALIASES:-}
       TIMEZONE: ${TIMEZONE:-}
+      REMINDERS: ${REMINDERS:-}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
     depends_on:
       db:
         condition: service_healthy

@@ -11,8 +11,8 @@ from sqlalchemy import Engine, func, update
 from sqlmodel import Session, col, delete, select
 from starlette.concurrency import run_in_threadpool
 
-from app import nutrients, scoring, summary
-from app.ai import AiError, Analysis, Coach, OpenRouter
+from app import body, habits, nutrients, scoring, summary
+from app.ai import AiError, Analysis, Coach, Habits, OpenRouter
 from app.config import Settings
 from app.models import AiCall, CoachPlan, Meal, MealItem, Photo, Profile, now
 
@@ -101,7 +101,9 @@ def _finish_call(session: Session, call_id: int, cost: float) -> None:
         session.add(call)
 
 
-def _start(engine: Engine, settings: Settings, meal_id: int) -> tuple[int, bytes | None, str, Profile] | None:
+def _start(
+    engine: Engine, settings: Settings, meal_id: int
+) -> tuple[int, bytes | None, str, Profile, Habits] | None:
     with Session(engine) as session:
         meal = session.get(Meal, meal_id)
         if meal is None:
@@ -109,7 +111,8 @@ def _start(engine: Engine, settings: Settings, meal_id: int) -> tuple[int, bytes
         call = book_call(session, settings, meal.user, "meal", meal.note)
         photo = session.get(Photo, meal_id)
         profile = get_profile(session, meal.user)
-        return call.id or 0, photo.full if photo else None, meal.note, profile
+        known = Habits(habits.portions(session, meal.user), habits.chosen_foods(session, meal.user))
+        return call.id or 0, photo.full if photo else None, meal.note, profile, known
 
 
 def _store(
@@ -150,8 +153,8 @@ async def analyze_meal(engine: Engine, settings: Settings, ai: OpenRouter, meal_
         started = await run_in_threadpool(_start, engine, settings, meal_id)
         if started is None:
             return
-        call_id, photo, note, profile = started
-        result, cost = await ai.analyze(photo, note, profile.diet, profile.avoid)
+        call_id, photo, note, profile, known = started
+        result, cost = await ai.analyze(photo, note, profile.diet, profile.avoid, known)
         await run_in_threadpool(_store, engine, settings, meal_id, call_id, result, cost)
     except AiError as exc:
         log.warning("meal %s: %s", meal_id, exc)
@@ -180,10 +183,11 @@ def coach_situation(session: Session, user: str, today: date, tz: ZoneInfo) -> d
     """What the model gets to know: numbers, dishes and diet, no name and no body data."""
     profile = get_profile(session, user)
     meals, items = day_data(session, user, today, today, tz)
-    day = summary.day_summary(today, today, meals, items, profile)
+    burned = body.burned_by_day(session, user, today - timedelta(days=6), today)
+    day = summary.day_summary(today, today, meals, items, profile, burned.get(today, 0))
     week_meals, week_items = day_data(session, user, today - timedelta(days=6), today, tz)
     monday = today - timedelta(days=6)
-    week = summary.week_summary(monday, today, week_meals, week_items, profile, tz)
+    week = summary.week_summary(monday, today, week_meals, week_items, profile, tz, burned)
 
     def compact(gaps: object) -> list[str]:
         return [f"{g['label']}: {g['percent']} %" for g in gaps]  # type: ignore[attr-defined]

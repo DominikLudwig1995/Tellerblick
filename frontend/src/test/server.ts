@@ -1,5 +1,5 @@
 // A small stand-in for the backend: routes by "METHOD /path", records every call.
-import type { Advice, Config, DaySummary, Meal, MealDetail, NutrientRow, Profile, WeekSummary } from "../types";
+import type { Advice, BodyData, Config, DaySummary, Meal, MealDetail, NutrientRow, Profile, Reminders, WeekSummary } from "../types";
 import { addDays, isoDay } from "../lib";
 
 export const today = isoDay(new Date());
@@ -28,8 +28,8 @@ export const meal = (part: Partial<Meal> = {}): Meal => ({
 export const detail = (part: Partial<MealDetail> = {}): MealDetail => ({
   ...meal(),
   items: [
-    { id: 11, name: "Haferflocken", grams: 60, category: "wholegrain", nova: 1, kcal: 222 },
-    { id: 12, name: "Milch", grams: 200, category: "dairy", nova: 1, kcal: 130 },
+    { id: 11, name: "Haferflocken", grams: 60, category: "wholegrain", nova: 1, kcal: 222, source: "Hafer Flocken" },
+    { id: 12, name: "Milch", grams: 200, category: "dairy", nova: 1, kcal: 130, source: null },
   ],
   reasons: [
     { text: "Viele Ballaststoffe", points: 14 },
@@ -71,6 +71,8 @@ export const day = (part: Partial<DaySummary> = {}): DaySummary => ({
   nutrients: rows,
   advice,
   entries: [meal()],
+  burned: 0,
+  sports: [],
   ...part,
 });
 
@@ -81,11 +83,13 @@ export const week = (part: Partial<WeekSummary> = {}): WeekSummary => ({
     date: addDays(today, i - 6),
     meals: i > 4 ? 1 : 0,
     kcal: i > 4 ? 1800 : 0,
+    burned: 0,
     score: i > 4 ? 70 : null,
   })),
   days_counted: 1,
   meals: 2,
   kcal_target: 2000,
+  burned: 350,
   score: { value: 70, grade: "gesund", reasons: [] },
   nutrients: rows,
   advice: { gaps: [], limits: [], foods: [] },
@@ -96,13 +100,32 @@ export const week = (part: Partial<WeekSummary> = {}): WeekSummary => ({
 
 export const profile: Profile = {
   sex: "x", birth_year: 1990, birth_date: null, height_cm: 172, weight_kg: 72, activity: "medium", goal: "keep",
-  diet: "omnivore", avoid: "", kcal_target: null, kcal_calculated: 2460,
+  diet: "omnivore", avoid: "", kcal_target: null, goal_weight_kg: null, kcal_calculated: 2460,
 };
 
 export const config: Config = {
   user: "anna", today, ai_ready: true, model: "vendor/model", calls_today: 3, calls_limit: 40,
   cost_month_usd: 0.012, has_profile: true,
 };
+
+export const body = (part: Partial<BodyData> = {}): BodyData => ({
+  weights: [
+    { day: addDays(today, -14), kg: 73 },
+    { day: addDays(today, -7), kg: 72.4 },
+    { day: today, kg: 72 },
+  ],
+  current: 72,
+  goal: 70,
+  trend: -0.5,
+  goal_day: addDays(today, 28),
+  kinds: [
+    { kind: "walk", label: "Spazieren" },
+    { kind: "run", label: "Laufen" },
+  ],
+  ...part,
+});
+
+export const reminders: Reminders = { available: true, key: "BKey", devices: 0, meal_time: null, week: false };
 
 type Answer = Response | Error | object | null;
 type Handler = Answer | ((url: URL, init: RequestInit) => Answer);
@@ -123,6 +146,9 @@ export function serve(routes: Record<string, Handler> = {}) {
     "GET /coach": null,
     "GET /profile": profile,
     "GET /config": config,
+    "GET /body": body(),
+    "GET /habits": { portions: [], dishes: [] },
+    "GET /reminders": reminders,
     "POST /meals": meal({ status: "pending" }),
     ...routes,
   };

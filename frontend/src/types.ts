@@ -33,6 +33,46 @@ export interface MealItem {
   category: string;
   nova: number;
   kcal: number;
+  /** Entry of the official nutrient table, null: estimated by the AI */
+  source: string | null;
+}
+
+export interface FoodHit {
+  code: string;
+  name: string;
+  kcal: number;
+}
+
+export interface Habits {
+  portions: { name: string; grams: number; count: number }[];
+  dishes: { id: number; title: string; count: number; grams: number; kcal: number; has_photo: boolean }[];
+}
+
+export interface Sport {
+  id: number;
+  day: string;
+  kind: string;
+  label: string;
+  minutes: number;
+  kcal: number;
+}
+
+export interface BodyData {
+  weights: { day: string; kg: number }[];
+  current: number;
+  goal: number | null;
+  /** kg per week */
+  trend: number | null;
+  goal_day: string | null;
+  kinds: { kind: string; label: string }[];
+}
+
+export interface Reminders {
+  available: boolean;
+  key: string;
+  devices: number;
+  meal_time: string | null;
+  week: boolean;
 }
 
 export interface MealDetail extends Meal {
@@ -84,6 +124,8 @@ export interface DaySummary {
   nutrients: NutrientRow[];
   advice: Advice;
   entries: Meal[];
+  burned: number;
+  sports: Sport[];
 }
 
 export interface ShortMeal {
@@ -96,10 +138,11 @@ export interface ShortMeal {
 export interface WeekSummary {
   start: string;
   end: string;
-  days: { date: string; meals: number; kcal: number; score: number | null }[];
+  days: { date: string; meals: number; kcal: number; burned: number; score: number | null }[];
   days_counted: number;
   meals: number;
   kcal_target: number;
+  burned: number;
   score: Score | null;
   nutrients: NutrientRow[];
   advice: Advice;
@@ -125,6 +168,7 @@ export interface Profile {
   diet: "omnivore" | "vegetarian" | "vegan";
   avoid: string;
   kcal_target: number | null;
+  goal_weight_kg: number | null;
   kcal_calculated: number;
 }
 
