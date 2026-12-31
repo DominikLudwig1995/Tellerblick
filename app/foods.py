@@ -27,6 +27,8 @@ MAX_DISTANCE = 0.45
 # Seasoning belongs to the dish and not to the food: the table lists most foods unsalted.
 KEEP_HIGHER = ("salt",)
 
+# The table writes "Hafer Flocken" and "Reis Mehl", people write one word
+_SPLIT_NAME = re.compile(r"^(\w+) (Flocken|Mehl|Grieß|Stärke|Schrot|Grütze|Kleie)\b")
 _WORD = re.compile(r"[^\W\d_]+")
 _ENDINGS = ("en", "er", "es", "n", "e", "s")
 # Words that say nothing about what it is
@@ -103,6 +105,8 @@ def _stem(word: str) -> str:
 # Everyday word (stem) to the word of the table
 _SYNONYMS = {
     "milch": "vollmilch",
+    "ei": "hühnerei",
+    "eier": "hühnerei",
     "hafermilch": "haferdrink",
     "sojamilch": "sojadrink",
     "mandelmilch": "mandeldrink",
@@ -155,7 +159,7 @@ class Table:
 
     @cached_property
     def _index(self) -> tuple[list[tuple[str, ...]], dict[str, list[int]]]:
-        of_foods = [words(f.name) for f in self.foods]
+        of_foods = [words(_SPLIT_NAME.sub(r"\1\2", f.name)) for f in self.foods]
         where: dict[str, list[int]] = defaultdict(list)
         for i, of_food in enumerate(of_foods):
             for w in of_food:

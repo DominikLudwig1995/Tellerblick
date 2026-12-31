@@ -117,6 +117,19 @@ async def test_habits_are_part_of_the_question(fake: FakeOpenRouter, settings: S
 # --- API ------------------------------------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("text", "first"),
+    [
+        ("Haferflocken", "Hafer Flocken"),
+        ("reismehl", "Reis Mehl"),
+        ("Himbeere", "Himbeere roh"),
+        ("Tofu", "Tofu"),
+    ],
+)
+def test_the_plain_food_comes_first(text: str, first: str) -> None:
+    assert foods.table().search(text)[0].name == first
+
+
 def test_search(client: TestClient) -> None:
     found = client.get("/api/foods", params={"q": "Hafermilch"}).json()
     assert len(found) <= 12
