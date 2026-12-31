@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from app import ai, nutrients
+from app import ai
 from app.config import Settings
 from tests.conftest import COACH_ANSWER, OATS, FakeOpenRouter, meal_answer
 
@@ -23,6 +23,21 @@ async def test_request_contains_picture_note_and_privacy(fake: FakeOpenRouter, s
     content = body["messages"][1]["content"]
     assert "mit Hafermilch" in content[0]["text"]
     assert content[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+async def test_a_weighed_meal_goes_to_the_other_model(fake: FakeOpenRouter, settings: Settings) -> None:
+    await fake.client(settings).analyze(b"jpeg", "Insgesamt gewogen: 320 g")
+    assert fake.requests[0]["model"] == settings.openrouter_model_weighed != settings.openrouter_model
+
+
+async def test_a_shifted_row_of_numbers_is_asked_again(fake: FakeOpenRouter, settings: Settings) -> None:
+    short = meal_answer(items=[OATS | {"values": [370, 13]}])
+    reply = {"choices": [{"message": {"content": json.dumps(short)}}], "usage": {"cost": 0.001}}
+    fake.replies = [httpx.Response(200, json=reply)]
+    result, cost = await fake.client(settings).analyze(None, "Porridge")
+    assert result.items[0].per_100g["kcal"] == 370
+    assert cost == pytest.approx(0.003)
+    assert len(fake.requests) == 2
 
 
 async def test_text_only_and_data_collection_allowed(fake: FakeOpenRouter) -> None:
@@ -98,7 +113,7 @@ def test_unusable_items_are_dropped_and_values_bounded() -> None:
         OATS | {"name": ""},
         OATS | {"grams": 0},
         OATS | {"grams": "viel"},
-        OATS | {"per_100g": None},
+        OATS | {"values": None},
         OATS | {"grams": 99999, "category": "poison", "nova": 9, "name": "  Brot \n mit  Käse "},
     ]
     result = ai.read_analysis(meal_answer(items=items, confidence=7, title=""))
@@ -145,7 +160,4 @@ def test_schema_is_strict_everywhere() -> None:
 
     walk(ai.MEAL_SCHEMA)
     walk(ai.COACH_SCHEMA)
-    assert set(nutrients.KEYS) == set(
-        ai.MEAL_SCHEMA["properties"]["items"]["items"]["properties"]["per_100g"]["properties"]  # type: ignore[index]
-    )
     json.dumps(ai.MEAL_SCHEMA)
