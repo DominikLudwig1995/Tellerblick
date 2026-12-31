@@ -24,11 +24,13 @@ MEAL_PROMPT = """Du bist Ernährungsfachkraft und führst ein Ernährungstagebuc
 (oder in der Beschreibung) gegessen oder getrunken wird.
 
 Regeln:
-- Zerlege die Mahlzeit in ihre Bestandteile, auch Öl, Butter, Dressing, Soße und Getränke, soweit wahrscheinlich.
+- Zerlege die Mahlzeit in ihre Bestandteile, auch Öl, Butter, Dressing, Soße und Getränke, soweit wahrscheinlich. \
+Salz, Kräuter, Gewürze und Garnitur unter 5 g sind kein eigener Bestandteil, rechne sie beim Gericht mit ein.
 - Schätze für jeden Bestandteil das Gewicht der sichtbaren Portion in Gramm. Nutze Teller, Besteck und Hände \
 als Maßstab. Getränke: 1 ml = 1 g. Nennt die Person ein Gewicht, dann ergeben die Bestandteile zusammen genau dieses.
-- per_100g enthält die Nährwerte je 100 g des zubereiteten Lebensmittels, wie in einer Nährwerttabelle, nicht je \
-Portion. Einheiten: {units}.
+- values enthält die Nährwerte je 100 g des zubereiteten Lebensmittels, wie in einer Nährwerttabelle, nicht je \
+Portion: genau {count} Zahlen in genau dieser Reihenfolge, 0 wenn nicht enthalten, höchstens drei \
+gültige Stellen: {units}.
 - salt ist Salz (Natrium mal 2,5) und schließt übliches Würzen ein.
 - nova ist der Verarbeitungsgrad: 1 unverarbeitet, 2 Küchenzutat, 3 verarbeitet, 4 hochverarbeitet.
 - category: drink nur für alkoholfreie Getränke, starch für helle Getreideprodukte, Reis und Kartoffeln.
@@ -59,6 +61,13 @@ Antworte nur mit JSON, alle Texte auf Deutsch."""
 
 class AiError(RuntimeError):
     """The message is shown to the user."""
+
+
+class MisreadError(AiError):
+    """The answer has the wrong shape, asking again usually helps."""
+
+
+UNREADABLE = "Die KI hat unverständlich geantwortet. Bitte noch einmal versuchen."
 
 
 @dataclass
@@ -112,7 +121,8 @@ MEAL_SCHEMA = _object(
                     "grams": _NUM,
                     "category": {"type": "string", "enum": list(CATEGORIES)},
                     "nova": {"type": "integer", "enum": [1, 2, 3, 4]},
-                    "per_100g": _object({k: _NUM for k in nutrients.KEYS}),
+                    # Only the numbers: repeating all nutrient names per ingredient was three quarters of the price.
+                    "values": {"type": "array", "items": _NUM},
                 }
             ),
         },
@@ -148,7 +158,7 @@ def parse_json(text: str) -> dict[str, object]:
             value = None
         if isinstance(value, dict):
             return value
-    raise AiError("Die KI hat unverständlich geantwortet. Bitte noch einmal versuchen.")
+    raise MisreadError(UNREADABLE)
 
 
 def _number(value: object, low: float, high: float, default: float) -> float:
@@ -170,9 +180,11 @@ def read_analysis(data: dict[str, object]) -> Analysis:
             continue
         name = _text(raw.get("name"), 120)
         grams = _number(raw.get("grams"), 0, 3000, 0)
-        per_100g = raw.get("per_100g")
-        if not name or grams <= 0 or not isinstance(per_100g, dict):
+        values = raw.get("values")
+        if not name or grams <= 0 or not isinstance(values, list):
             continue
+        if len(values) != len(nutrients.KEYS):  # one number too few would shift all the others
+            raise MisreadError(UNREADABLE)
         category = raw.get("category")
         items.append(
             Item(
@@ -180,7 +192,7 @@ def read_analysis(data: dict[str, object]) -> Analysis:
                 grams=round(grams, 1),
                 category=str(category) if category in CATEGORIES else "other",
                 nova=int(_number(raw.get("nova"), 1, 4, 1)),
-                per_100g=nutrients.clean(per_100g),
+                per_100g=nutrients.clean(dict(zip(nutrients.KEYS, values, strict=True))),
             )
         )
     if data.get("is_food") is False or not items:
@@ -231,19 +243,25 @@ class OpenRouter:
         await self.client.aclose()
 
     async def _ask(
-        self, system: str, content: list[dict[str, object]], name: str, schema: dict[str, object]
+        self,
+        system: str,
+        content: list[dict[str, object]],
+        name: str,
+        schema: dict[str, object],
+        model: str,
     ) -> tuple[dict[str, object], float]:
         s = self.settings
         if not s.openrouter_api_key:
             raise AiError("Es ist kein OpenRouter-Schlüssel eingerichtet (OPENROUTER_API_KEY).")
         body = {
-            "model": s.openrouter_model,
+            "model": model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
             "response_format": {
                 "type": "json_schema",
                 "json_schema": {"name": name, "strict": True, "schema": schema},
             },
-            "max_tokens": 9000,
+            "max_tokens": 4000,
+            "reasoning": {"enabled": False},
             "provider": {"data_collection": "allow" if s.openrouter_data_collection else "deny"},
             "usage": {"include": True},
         }
@@ -288,12 +306,20 @@ class OpenRouter:
             url = "data:image/jpeg;base64," + base64.b64encode(photo).decode()
             content.append({"type": "image_url", "image_url": {"url": url}})
         units = ", ".join(f"{n.key} in {n.unit}" for n in nutrients.NUTRIENTS)
-        data, cost = await self._ask(MEAL_PROMPT.format(units=units), content, "meal", MEAL_SCHEMA)
-        return read_analysis(data), cost
+        model = self.settings.model_for(note)
+        prompt = MEAL_PROMPT.format(units=units, count=len(nutrients.KEYS))
+        data, cost = await self._ask(prompt, content, "meal", MEAL_SCHEMA, model)
+        try:
+            return read_analysis(data), cost
+        except MisreadError:
+            data, again = await self._ask(prompt, content, "meal", MEAL_SCHEMA, model)
+            return read_analysis(data), cost + again
 
     async def coach(self, situation: dict[str, object]) -> tuple[Coach, float]:
         content: list[dict[str, object]] = [
             {"type": "text", "text": json.dumps(situation, ensure_ascii=False)}
         ]
-        data, cost = await self._ask(COACH_PROMPT, content, "coach", COACH_SCHEMA)
+        data, cost = await self._ask(
+            COACH_PROMPT, content, "coach", COACH_SCHEMA, self.settings.openrouter_model
+        )
         return read_coach(data), cost

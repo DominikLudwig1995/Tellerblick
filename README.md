@@ -30,8 +30,8 @@ on OpenRouter estimates ingredients and amounts, the app calculates 25 nutrients
 Die Werte sind Schätzungen aus einem Foto. Sie ersetzen keine Ernährungsberatung und keinen ärztlichen Rat.
 
 Wie genau das ist, zeigt eine Messung an 52 gewogenen Tellern aus
-[Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) mit dem Standardmodell: Die Kalorien liegen im
-Schnitt rund 35 % daneben, meist wegen der Menge. Wer das Gewicht des Essens dazuschreibt, kommt auf rund 16 %.
+[Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) mit den Standardmodellen: Die Kalorien liegen im
+Schnitt rund 27 % daneben, meist wegen der Menge. Wer das Gewicht des Essens angibt, kommt auf rund 20 %.
 
 ## Starten
 
@@ -59,7 +59,8 @@ Reverse Proxy mit Zertifikat (Caddy, Traefik, nginx) oder nutze `tailscale serve
 | Variable | Standard | Bedeutung |
 | --- | --- | --- |
 | `OPENROUTER_API_KEY` | leer | Schlüssel. Ohne ihn werden Fotos gespeichert, aber nicht analysiert. |
-| `OPENROUTER_MODEL` | `anthropic/claude-haiku-5.5` | Jedes Modell, das Bilder und *structured outputs* kann. |
+| `OPENROUTER_MODEL` | `openai/gpt-6-luna` | Jedes Modell, das Bilder und *structured outputs* kann. |
+| `OPENROUTER_MODEL_WEIGHED` | `anthropic/claude-haiku-5.5` | Modell für Mahlzeiten mit angegebenem Gewicht. |
 | `OPENROUTER_DATA_COLLECTION` | `false` | `false`: nur Anbieter, die Fotos weder speichern noch zum Training nutzen. |
 | `OPENROUTER_BASE_URL` | `https://openrouter.ai/api/v1` | Andere Adresse mit der gleichen Schnittstelle. |
 | `MAX_ANALYSES_PER_DAY` | `40` | KI-Anfragen je Person und Tag, als Kostenbremse. |
@@ -72,7 +73,7 @@ Reverse Proxy mit Zertifikat (Caddy, Traefik, nginx) oder nutze `tailscale serve
 Setze `AUTH_HEADER` nur, wenn der Proxy diesen Header selbst setzt, eine Angabe von außen überschreibt und die App
 nicht am Proxy vorbei erreichbar ist.
 
-**Kosten:** Mit dem Standardmodell kostet eine Mahlzeit etwa 0,001 USD. Verbrauch und Kosten stehen im Profil.
+**Kosten:** Mit dem Standardmodell kostet eine Mahlzeit etwa 0,0005 USD, tausend Fotos also rund 50 Cent. Verbrauch und Kosten stehen im Profil.
 
 ## Datenschutz
 

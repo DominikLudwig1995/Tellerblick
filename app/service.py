@@ -82,11 +82,11 @@ def calls_today(session: Session, user: str, tz: ZoneInfo) -> int:
     return session.exec(query).one()
 
 
-def book_call(session: Session, settings: Settings, user: str, kind: str) -> AiCall:
+def book_call(session: Session, settings: Settings, user: str, kind: str, note: str = "") -> AiCall:
     """Booked before the request, so parallel uploads cannot slip past the limit."""
     if calls_today(session, user, settings.tz) >= settings.max_analyses_per_day:
         raise LimitReached(f"Das Tageslimit von {settings.max_analyses_per_day} KI-Anfragen ist erreicht.")
-    call = AiCall(user=user, kind=kind, model=settings.openrouter_model, ok=False)
+    call = AiCall(user=user, kind=kind, model=settings.model_for(note), ok=False)
     session.add(call)
     session.commit()
     session.refresh(call)
@@ -106,7 +106,7 @@ def _start(engine: Engine, settings: Settings, meal_id: int) -> tuple[int, bytes
         meal = session.get(Meal, meal_id)
         if meal is None:
             return None
-        call = book_call(session, settings, meal.user, "meal")
+        call = book_call(session, settings, meal.user, "meal", meal.note)
         photo = session.get(Photo, meal_id)
         profile = get_profile(session, meal.user)
         return call.id or 0, photo.full if photo else None, meal.note, profile
@@ -128,7 +128,7 @@ def _store(
         meal.summary = result.summary
         meal.tip = result.tip
         meal.confidence = result.confidence
-        meal.model = settings.openrouter_model
+        meal.model = settings.model_for(meal.note)
         meal.status, meal.status_at, meal.error = "done", now(), ""
         refresh_totals(session, meal)
         session.commit()

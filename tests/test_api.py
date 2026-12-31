@@ -17,7 +17,7 @@ from app import service
 from app.config import Settings
 from app.main import create_app
 from app.models import AiCall, Meal, MealItem, Photo
-from tests.conftest import FakeOpenRouter, meal_answer, picture
+from tests.conftest import FakeOpenRouter, meal_answer, picture, values
 
 BOB = {"Remote-User": "bob"}
 
@@ -287,7 +287,7 @@ def test_filters(client: TestClient, fake: FakeOpenRouter, add_meal) -> None:
     fake.answer = meal_answer(
         title="Chips",
         items=[{"name": "Kartoffelchips", "grams": 100, "category": "snack", "nova": 4,
-                "per_100g": {"kcal": 540, "fat": 35, "sat_fat": 14, "carbs": 50, "salt": 1.8, "fiber": 2}}],
+                "values": values(kcal=540, fat=35, sat_fat=14, carbs=50, salt=1.8, fiber=2)}],
     )  # fmt: skip
     b = add_meal(eaten_at="2026-06-02T23:30:00")
     client.patch(f"/api/meals/{a['id']}", json={"favorite": True})

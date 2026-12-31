@@ -12,7 +12,9 @@ class Settings:
     database_url: str = "sqlite:///./data/tellerblick.db"
     openrouter_api_key: str = ""
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
-    openrouter_model: str = "anthropic/claude-haiku-5.5"
+    openrouter_model: str = "openai/gpt-6-luna"
+    # With a known weight the kind of food decides, and this model recognizes it better (measured, see README)
+    openrouter_model_weighed: str = "anthropic/claude-haiku-5.5"
     # false: OpenRouter only routes to providers that do not store or train on the pictures
     openrouter_data_collection: bool = False
     max_analyses_per_day: int = 40
@@ -27,6 +29,9 @@ class Settings:
     def aliases(self) -> dict[str, str]:
         pairs = (part.partition("=") for part in self.user_aliases.lower().split(","))
         return {login.strip(): name.strip() for login, _, name in pairs if login.strip() and name.strip()}
+
+    def model_for(self, note: str) -> str:
+        return self.openrouter_model_weighed if "gewogen" in note.lower() else self.openrouter_model
 
     @property
     def tz(self) -> ZoneInfo:

@@ -15,6 +15,11 @@ from app.config import Settings
 from app.main import create_app
 
 
+def values(**known: float) -> list[float]:
+    """As the AI answers: only the numbers, in the order of the nutrients."""
+    return [known.get(key, 0.0) for key in nutrients.KEYS]
+
+
 def per_100g(**values: float) -> dict[str, float]:
     return dict.fromkeys(nutrients.KEYS, 0.0) | values
 
@@ -24,7 +29,7 @@ OATS = {
     "grams": 60,
     "category": "wholegrain",
     "nova": 1,
-    "per_100g": per_100g(
+    "values": values(
         kcal=370, protein=13, carbs=59, sugar=1, fat=7, sat_fat=1.2, fiber=10, iron=4.4, omega3=0.1
     ),
 }
@@ -33,7 +38,7 @@ BERRIES = {
     "grams": 100,
     "category": "fruit",
     "nova": 1,
-    "per_100g": per_100g(kcal=46, protein=0.6, carbs=7, sugar=7, fat=0.6, fiber=5, vit_c=22),
+    "values": values(kcal=46, protein=0.6, carbs=7, sugar=7, fat=0.6, fiber=5, vit_c=22),
 }
 
 
