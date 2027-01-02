@@ -1,4 +1,4 @@
-"""Reminders on the phone: nothing entered today, or a nutrient that is missing this week. No AI, no cost."""
+"""Reminders on the phone: a meal that was not entered, nothing entered today, or a nutrient that is missing this week. No AI, no cost."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ WEEK_TIME = time(17, 0)
 MIN_DAYS = 3
 # Food hardly covers vitamin D: the same message every week would only be noise
 NOT_WORTH_IT = {"vit_d"}
+MEALS = {"breakfast": "Frühstück", "lunch": "Mittagessen", "dinner": "Abendessen"}
 
 
 @dataclass(frozen=True)
@@ -56,12 +57,38 @@ def week_message(session: Session, settings: Settings, user: str, today: date) -
     return Message(user, "week", today, f"{gap['label']} fehlt diese Woche", body, "/#/woche")
 
 
+def missing_meals(
+    session: Session, settings: Settings, wanted: ReminderSettings, local: datetime
+) -> list[Message]:
+    """One message for each meal whose time has come and that is not in the diary of today."""
+    due = {
+        kind: name
+        for kind, name in MEALS.items()
+        if (at := getattr(wanted, kind)) and _due(time.fromisoformat(at), local)
+    }
+    if not due:
+        return []
+    today = local.date()
+    meals, _ = service.day_data(session, wanted.user, today, today, settings.tz)
+    # A snack at noon counts as lunch: what it is called does not matter, only that it was entered
+    there = {m.meal_type for m in meals} | {service.guess_meal_type(m.eaten_at, settings.tz) for m in meals}
+    text = "Foto machen oder kurz beschreiben. Nichts gegessen? Dann ist alles gut."
+    return [
+        Message(wanted.user, kind, today, f"{name} noch nicht erfasst", text, "/#/heute")
+        for kind, name in due.items()
+        if kind not in there
+    ]
+
+
 def due_messages(session: Session, settings: Settings, moment: datetime) -> list[Message]:
     local = moment.astimezone(settings.tz)
     today = local.date()
     result = []
     for wanted in session.exec(select(ReminderSettings)):
-        if wanted.meal_time and _due(time.fromisoformat(wanted.meal_time), local):
+        missing = missing_meals(session, settings, wanted, local)
+        result.extend(missing)
+        # One message is enough when both have their time now
+        if not missing and wanted.meal_time and _due(time.fromisoformat(wanted.meal_time), local):
             meals, _ = service.day_data(session, wanted.user, today, today, settings.tz)
             if not meals:
                 text = "Ein Foto genügt, den Rest macht Tellerblick."

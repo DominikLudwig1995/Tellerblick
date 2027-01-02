@@ -125,7 +125,7 @@ export const body = (part: Partial<BodyData> = {}): BodyData => ({
   ...part,
 });
 
-export const reminders: Reminders = { available: true, key: "BKey", devices: 0, meal_time: null, week: false };
+export const reminders: Reminders = { available: true, key: "BKey", devices: 0, meal_time: null, breakfast: null, lunch: null, dinner: null, week: false };
 
 type Answer = Response | Error | object | null;
 type Handler = Answer | ((url: URL, init: RequestInit) => Answer);

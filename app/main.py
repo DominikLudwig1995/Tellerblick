@@ -104,8 +104,14 @@ class SportIn(BaseModel):
     minutes: int = Field(ge=1, le=1000)
 
 
+ClockTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
 class RemindersIn(BaseModel):
-    meal_time: str | None = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    meal_time: ClockTime | None = None
+    breakfast: ClockTime | None = None
+    lunch: ClockTime | None = None
+    dinner: ClockTime | None = None
     week: bool = False
 
 
@@ -666,13 +672,19 @@ def read_reminders(settings: SettingsDep, session: SessionDep, user: UserDep) ->
         "key": push.public_text(push.private_key(session)) if settings.reminders else "",
         "devices": devices,
         "meal_time": wanted.meal_time,
+        "breakfast": wanted.breakfast,
+        "lunch": wanted.lunch,
+        "dinner": wanted.dinner,
         "week": wanted.week,
     }
 
 
 @api.put("/reminders", status_code=204)
 def write_reminders(body: RemindersIn, session: SessionDep, user: UserDep) -> None:
-    session.merge(ReminderSettings(user=user, **body.model_dump()))
+    wanted = session.get(ReminderSettings, user) or ReminderSettings(user=user)
+    # Only what was sent: an app from before the update does not know all of them
+    wanted.sqlmodel_update(body.model_dump(exclude_unset=True))
+    session.add(wanted)
     session.commit()
 
 

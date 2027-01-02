@@ -313,6 +313,34 @@ def test_nothing_entered_today(phone: TestClient, add_to) -> None:
     assert run(phone, "2026-06-04T13:00:00+02:00") == 0
 
 
+def test_a_meal_that_was_not_entered(phone: TestClient, add_to) -> None:
+    phone.post("/api/reminders/device", json=DEVICE)
+    assert phone.put("/api/reminders", json={"dinner": "7"}).status_code == 422
+    times = {"breakfast": "10:00", "lunch": "14:00", "dinner": "20:00"}
+    assert phone.put("/api/reminders", json=times).status_code == 204
+    add_to(phone, "2026-06-02T08:00:00+02:00")
+    assert run(phone, "2026-06-02T10:01:00+02:00") == 0  # breakfast is there
+    assert run(phone, "2026-06-02T14:01:00+02:00") == 1
+    assert FakePush.sent[0]["title"] == "Mittagessen noch nicht erfasst"
+    assert run(phone, "2026-06-02T14:06:00+02:00") == 0  # only once
+    assert run(phone, "2026-06-02T20:00:00+02:00") == 1
+    assert FakePush.sent[0]["title"] == "Abendessen noch nicht erfasst"
+    assert run(phone, "2026-06-03T12:30:00+02:00") == 0  # too late for breakfast
+
+
+def test_one_message_when_a_meal_and_the_day_are_empty(phone: TestClient) -> None:
+    phone.post("/api/reminders/device", json=DEVICE)
+    phone.put("/api/reminders", json={"meal_time": "14:00", "lunch": "14:00"})
+    assert run(phone, "2026-06-02T14:01:00+02:00") == 1
+
+
+def test_an_older_app_keeps_the_meal_times(phone: TestClient) -> None:
+    phone.put("/api/reminders", json={"lunch": "14:00"})
+    phone.put("/api/reminders", json={"meal_time": None, "week": True})
+    state = phone.get("/api/reminders").json()
+    assert (state["lunch"], state["week"]) == ("14:00", True)
+
+
 def test_what_is_missing_this_week(phone: TestClient, add_to, fake: FakeOpenRouter) -> None:
     phone.post("/api/reminders/device", json=DEVICE)
     phone.put("/api/reminders", json={"week": True})

@@ -136,7 +136,10 @@ class Sport(SQLModel, table=True):
 
 class ReminderSettings(SQLModel, table=True):
     user: str = Field(primary_key=True, max_length=120)
-    meal_time: str | None = None  # "13:00", empty: off
+    meal_time: str | None = None  # "13:00", empty: off. Nothing at all entered on this day
+    breakfast: str | None = None  # This meal is missing at this time
+    lunch: str | None = None
+    dinner: str | None = None
     week: bool = False
 
 

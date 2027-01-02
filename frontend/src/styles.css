@@ -292,6 +292,8 @@ nav a[aria-current] .icon { stroke-width: 2.4; }
 
 .toast { position: fixed; z-index: 30; left: 16px; right: 16px; bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 34px); max-width: 520px; margin: 0 auto; background: var(--ink); color: var(--bg); border-radius: 18px; padding: 14px 18px; font-weight: 600; }
 
+.offline { max-width: 520px; margin: 12px auto 0; padding: 0 16px; text-align: center; font-size: 0.85rem; font-weight: 600; opacity: 0.75; }
+
 .skeleton { display: grid; gap: 10px; margin-top: 18px; }
 .skeleton div { height: 72px; border-radius: var(--radius); background: var(--sunken); animation: pulse 1.4s ease-in-out infinite alternate; }
 @keyframes pulse { to { opacity: 0.5; } }

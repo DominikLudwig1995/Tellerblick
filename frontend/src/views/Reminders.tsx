@@ -1,7 +1,13 @@
 import { useState } from "react";
 import { api, type ApiError } from "../api";
-import type { Reminders } from "../types";
+import type { ReminderTimes } from "../types";
 import { Section, useLoad } from "../ui";
+
+const MEALS = [
+  ["breakfast", "Frühstück", "10:00"],
+  ["lunch", "Mittagessen", "14:00"],
+  ["dinner", "Abendessen", "20:00"],
+] as const;
 
 const supported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 
@@ -34,10 +40,12 @@ export function RemindersCard({ say }: { say: (text: string) => void }) {
     }
   }
 
-  const save = (change: Partial<Pick<Reminders, "meal_time" | "week">>) =>
+  const { meal_time, breakfast, lunch, dinner, week } = data;
+  const any = (t: ReminderTimes) => Boolean(t.meal_time || t.breakfast || t.lunch || t.dinner || t.week);
+  const save = (change: Partial<ReminderTimes>) =>
     act(async () => {
-      const next = { meal_time: data.meal_time, week: data.week, ...change };
-      if (next.meal_time || next.week) await register(data.key);
+      const next = { meal_time, breakfast, lunch, dinner, week, ...change };
+      if (any(next)) await register(data.key);
       await api.saveReminders(next);
       set({ ...data, ...next });
       return undefined;
@@ -47,6 +55,35 @@ export function RemindersCard({ say }: { say: (text: string) => void }) {
     <Section title="Erinnerungen">
       {supported() ? (
         <>
+          {MEALS.map(([key, name, usual]) => (
+            <div key={key}>
+              <label className="switch">
+                <span>
+                  {name} nicht erfasst
+                  <small>Nur wenn es an dem Tag noch fehlt</small>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  disabled={busy}
+                  checked={Boolean(data[key])}
+                  onChange={(e) => save({ [key]: e.target.checked ? usual : null })}
+                />
+              </label>
+              {data[key] && (
+                <label>
+                  Erinnern um ({name})
+                  <input
+                    type="time"
+                    required
+                    disabled={busy}
+                    value={data[key]}
+                    onChange={(e) => e.target.value && save({ [key]: e.target.value })}
+                  />
+                </label>
+              )}
+            </div>
+          ))}
           <label className="switch">
             <span>
               Heute noch nichts eingetragen
@@ -85,7 +122,7 @@ export function RemindersCard({ say }: { say: (text: string) => void }) {
               onChange={(e) => save({ week: e.target.checked })}
             />
           </label>
-          {(data.meal_time || data.week) && (
+          {any(data) && (
             <button
               type="button"
               className="button"

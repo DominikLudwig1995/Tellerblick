@@ -66,6 +66,7 @@ describe("sport and weight", () => {
     const run = { id: 3, day: today, kind: "run", label: "Laufen", minutes: 45, kcal: 432 };
     const server = serve({ "POST /sport": fail(422, "Nein"), "DELETE /sport/3": empty() });
     start();
+    await waitFor(async () => expect(await button("Sport eintragen")).toBeEnabled());
     await user.click(await button("Sport eintragen"));
     await user.selectOptions(screen.getByLabelText("Sportart"), "Laufen");
     fireEvent.change(screen.getByLabelText("Minuten"), { target: { value: "45" } });
@@ -157,6 +158,20 @@ describe("reminders", () => {
     Reflect.deleteProperty(navigator, "serviceWorker");
   });
 
+  test("each meal has its own reminder", async () => {
+    phone("granted");
+    const server = serve({ "POST /reminders/device": empty(), "PUT /reminders": empty() });
+    start("#/profil");
+    await user.click(await screen.findByRole("switch", { name: /Mittagessen nicht erfasst/ }));
+    const time = await screen.findByLabelText("Erinnern um (Mittagessen)");
+    expect(time).toHaveValue("14:00");
+    fireEvent.change(time, { target: { value: "13:30" } });
+    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toMatchObject({ lunch: "13:30", dinner: null }));
+    await waitFor(() => expect(screen.getByRole("switch", { name: /Mittagessen/ })).toBeEnabled());
+    await user.click(screen.getByRole("switch", { name: /Mittagessen/ }));
+    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toMatchObject({ lunch: null }));
+  });
+
   test("switching on registers the phone", async () => {
     phone("granted");
     const server = serve({
@@ -173,14 +188,14 @@ describe("reminders", () => {
     fireEvent.change(time, { target: { value: "19:30" } });
     await waitFor(() => expect(screen.getByLabelText("Uhrzeit")).toHaveValue("19:30"));
     await user.click(screen.getByRole("switch", { name: /diese Woche fehlt/ }));
-    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toEqual({ meal_time: "19:30", week: true }));
+    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toEqual({ meal_time: "19:30", breakfast: null, lunch: null, dinner: null, week: true }));
     await user.click(await button("Probe senden"));
     expect(await screen.findByText("Die Probe ist unterwegs.")).toBeInTheDocument();
     server.routes["POST /reminders/test"] = { sent: 0 };
     await user.click(await button("Probe senden"));
     expect(await screen.findByText(/Kein Gerät/)).toBeInTheDocument();
     await user.click(screen.getByRole("switch", { name: /nichts eingetragen/ }));
-    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toEqual({ meal_time: null, week: true }));
+    await waitFor(() => expect(server.of("PUT /reminders").at(-1)?.body).toEqual({ meal_time: null, breakfast: null, lunch: null, dinner: null, week: true }));
   });
 
   test("a refused permission is explained and nothing is saved", async () => {

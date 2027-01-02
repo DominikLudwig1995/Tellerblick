@@ -197,7 +197,7 @@ describe("new meal", () => {
     start();
     await user.upload(await screen.findByTestId("camera"), photo());
     await user.click(await button("Speichern und analysieren"));
-    expect(await screen.findByText(/dann wird dein Foto gesendet/)).toBeInTheDocument();
+    expect(await screen.findByText(/dann wird alles gesendet/)).toBeInTheDocument();
     expect(await queue.all()).toHaveLength(1);
   });
 });

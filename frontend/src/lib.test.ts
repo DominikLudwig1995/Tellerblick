@@ -1,7 +1,6 @@
 import { filterQuery } from "./api";
 import { parseHash } from "./App";
-import { addDays, amount, dayLabel, isoDay, localInput, newId, photoTime, shrink, tone } from "./lib";
-import { NO_FILTERS } from "./views/History";
+import { addDays, amount, dayLabel, isoDay, localInput, newId, NO_FILTERS, photoTime, shrink, tone } from "./lib";
 
 test("days cross months and clock changes", () => {
   expect(addDays("2026-03-28", 1)).toBe("2026-03-29");

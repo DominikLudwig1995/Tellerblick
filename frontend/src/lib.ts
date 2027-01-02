@@ -1,4 +1,4 @@
-import type { MealType } from "./types";
+import type { Filters, MealType } from "./types";
 
 export const MEAL_TYPES: Record<MealType, string> = {
   breakfast: "Frühstück",
@@ -89,3 +89,5 @@ export function newId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+export const NO_FILTERS: Filters = { q: "", from: "", to: "", meal_type: "", health: "", favorite: false };

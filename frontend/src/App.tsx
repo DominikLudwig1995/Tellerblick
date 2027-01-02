@@ -1,6 +1,7 @@
-import { type ChangeEvent, useCallback, useEffect, useRef, useState } from "react";
-import type { NewMeal } from "./api";
+import { type ChangeEvent, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type NewMeal, waitingChanges } from "./api";
 import { isoDay } from "./lib";
+import { connection } from "./offline";
 import { flush, queue } from "./queue";
 import { Icon, type IconName } from "./ui";
 import { Capture } from "./views/Capture";
@@ -40,6 +41,8 @@ export function App() {
   const [day, setDay] = useState(() => isoDay(new Date()));
   const [file, setFile] = useState<File | null>(null);
   const [waiting, setWaiting] = useState<NewMeal[]>([]);
+  const [changes, setChanges] = useState(0);
+  const offline = useSyncExternalStore(connection.subscribe, connection.offline);
   const [version, setVersion] = useState(0);
   const [toast, setToast] = useState("");
   const camera = useRef<HTMLInputElement>(null);
@@ -50,8 +53,9 @@ export function App() {
     try {
       const result = await flush();
       if (result.rejected[0]) setToast(result.rejected[0]);
-      if (result.stopped?.kind === "login") setToast("Bitte neu anmelden, dann wird dein Foto gesendet.");
+      if (result.stopped?.kind === "login") setToast("Bitte neu anmelden, dann wird alles gesendet, was wartet.");
       setWaiting(await queue.all());
+      setChanges((await waitingChanges()).length);
       if (result.sent) changed();
     } catch {
       // private mode without a database: nothing can be waiting
@@ -84,10 +88,15 @@ export function App() {
 
   // Reaching the server again (home network, VPN) does not always raise an "online" event.
   useEffect(() => {
-    if (!waiting.length) return;
+    if (!waiting.length && !offline) return;
     const timer = setInterval(() => void sync(), 30_000);
     return () => clearInterval(timer);
-  }, [waiting.length, sync]);
+  }, [waiting.length, offline, sync]);
+
+  // Each change made without a connection moves the version on.
+  useEffect(() => {
+    void waitingChanges().then((list) => setChanges(list.length));
+  }, [version]);
 
   useEffect(() => {
     if (!toast) return;
@@ -132,6 +141,12 @@ export function App() {
 
   return (
     <>
+      {offline && (
+        <p className="offline" role="status">
+          Offline, gespeicherter Stand.
+          {changes > 0 && ` ${changes} ${changes === 1 ? "Änderung wartet" : "Änderungen warten"} auf das Netz.`}
+        </p>
+      )}
       <main key={tab}>
         {tab === "heute" && (
           <Today
