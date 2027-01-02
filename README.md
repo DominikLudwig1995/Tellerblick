@@ -29,7 +29,9 @@ on OpenRouter estimates ingredients and amounts, the app calculates 25 nutrients
 - **Lernt mit:** korrigierte Mengen und ausgetauschte Zutaten gelten beim nächsten Foto. Was du oft isst, trägst du mit
   einem Tipp und ohne KI wieder ein.
 - **Gewicht und Sport:** Verlauf mit Trend und Zielgewicht. Sport erhöht das Kalorienziel des Tages.
-- **Erinnerungen** aufs Handy: heute noch nichts eingetragen, oder was diese Woche fehlt und worin es steckt.
+- **Ohne Netz** benutzbar: Der letzte Stand bleibt sichtbar. Neue Mahlzeiten, Korrekturen, Gewicht und Sport warten auf
+  dem Gerät und werden gesendet, sobald der Server wieder erreichbar ist.
+- **Erinnerungen** aufs Handy: Frühstück, Mittag- oder Abendessen noch nicht erfasst, heute noch nichts eingetragen, oder was diese Woche fehlt und worin es steckt.
 - **Verlauf mit Filtern:** Suche nach Gericht oder Zutat, Zeitraum, Mahlzeit, Bewertung, Favoriten. Export als CSV.
 - Heller und dunkler Modus, installierbar auf Android und iPhone.
 
@@ -91,6 +93,8 @@ nicht am Proxy vorbei erreichbar ist.
 - Erinnerungen laufen über den Push-Dienst des Browsers (Google, Mozilla, Apple oder Microsoft). Der Inhalt ist
   verschlüsselt, der Dienst sieht nur, dass eine Nachricht kommt.
 - Fotos und Werte liegen nur in deiner Datenbank. Löschen entfernt Mahlzeit, Zutaten und Foto endgültig.
+- Für den Betrieb ohne Netz behält der Browser den letzten Stand und zuletzt gesehene Fotos auf dem Gerät. Meldet sich
+  dort jemand anderes an, wird beides gelöscht.
 
 ## So wird bewertet
 

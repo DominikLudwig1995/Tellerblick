@@ -41,7 +41,7 @@ export function BodyBox({ day, sports, version, changed, say }: BodyBoxProps) {
               <span>
                 <strong>{s.label}</strong>
                 <small>
-                  {s.minutes} min, {s.kcal} kcal zusätzlich
+                  {s.minutes} min, {s.id < 0 ? "wartet auf das Netz" : `${s.kcal} kcal zusätzlich`}
                 </small>
               </span>
               <button className="round" aria-label={`${s.label} entfernen`} onClick={() => act(() => api.removeSport(s.id))}>

@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import { api, type ApiError } from "../api";
-import { addDays, dayLabel, isoDay, MEAL_TYPES } from "../lib";
+import { addDays, dayLabel, isoDay, MEAL_TYPES, NO_FILTERS } from "../lib";
 import type { Filters, Meal } from "../types";
 import { Icon, MealCard, Problem, Skeleton, useLoad } from "../ui";
 
-export const NO_FILTERS: Filters = { q: "", from: "", to: "", meal_type: "", health: "", favorite: false };
 
 const HEALTH = [
   ["good", "Gesund"],

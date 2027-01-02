@@ -1,5 +1,7 @@
-// App shell for offline use. The API is never cached: values and photos stay on the server.
+// App shell for offline use. Answers of the API are kept by the app itself (src/offline.ts), photos here.
 const CACHE = "tellerblick-v1";
+const PHOTOS = "tellerblick-photos"; // cleared by the app when another person logs in
+const MAX_PHOTOS = 300;
 const SHELL = ["/", "/manifest.webmanifest", "/icon.svg", "/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -11,7 +13,7 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE && key !== PHOTOS).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
@@ -25,9 +27,29 @@ async function store(key, response) {
   return response;
 }
 
+/** A photo never changes, but the server is asked first: it knows who may see it. */
+async function photo(request) {
+  const cache = await caches.open(PHOTOS);
+  try {
+    const response = await fetch(request);
+    if (response.ok && response.type === "basic" && !response.redirected) {
+      await cache.put(request, response.clone());
+      const keys = await cache.keys();
+      await Promise.all(keys.slice(0, Math.max(0, keys.length - MAX_PHOTOS)).map((key) => cache.delete(key)));
+    } else if ([403, 404].includes(response.status)) await cache.delete(request);
+    return response;
+  } catch {
+    return (await cache.match(request)) || Response.error();
+  }
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
+  if (request.method === "GET" && /^\/api\/meals\/\d+\/photo$/.test(url.pathname) && url.origin === location.origin) {
+    event.respondWith(photo(request));
+    return;
+  }
   if (request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   if (request.mode === "navigate") {
     // network first, so a new version arrives at once

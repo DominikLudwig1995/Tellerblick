@@ -72,8 +72,13 @@ export interface Reminders {
   key: string;
   devices: number;
   meal_time: string | null;
+  breakfast: string | null;
+  lunch: string | null;
+  dinner: string | null;
   week: boolean;
 }
+
+export type ReminderTimes = Omit<Reminders, "available" | "key" | "devices">;
 
 export interface MealDetail extends Meal {
   items: MealItem[];

@@ -1,52 +1,21 @@
 // Meals wait here until the server has them: a photo taken without a connection is never lost.
-import { api, ApiError, type NewMeal } from "./api";
-
-const DB = "tellerblick";
-const STORE = "outbox";
-
-function open(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE, { keyPath: "clientId" });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-}
-
-async function run<T>(mode: IDBTransactionMode, work: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open();
-  try {
-    return await new Promise<T>((resolve, reject) => {
-      const transaction = db.transaction(STORE, mode);
-      const request = work(transaction.objectStore(STORE));
-      // complete, not success: only then the photo is really on the disk
-      transaction.oncomplete = () => resolve(request.result);
-      transaction.onerror = transaction.onabort = () => reject(transaction.error);
-    });
-  } finally {
-    db.close();
-  }
-}
+import { api, ApiError, type NewMeal, sendChanges, type Sent } from "./api";
+import { run } from "./store";
 
 export const queue = {
-  add: (meal: NewMeal) => run("readwrite", (s) => s.put(meal)),
-  all: () => run<NewMeal[]>("readonly", (s) => s.getAll()),
-  remove: (clientId: string) => run("readwrite", (s) => s.delete(clientId)),
+  add: (meal: NewMeal) => run("outbox", "readwrite", (s) => s.put(meal)),
+  all: () => run<NewMeal[]>("outbox", "readonly", (s) => s.getAll()),
+  remove: (clientId: string) => run("outbox", "readwrite", (s) => s.delete(clientId)),
 };
 
-export interface FlushResult {
-  sent: number;
-  /** Meals the server refuses for good, with the reason. */
-  rejected: string[];
-  /** Why sending stopped; the rest stays in the queue. */
-  stopped: ApiError | null;
-}
-
-let running: Promise<FlushResult> | null = null;
+let running: Promise<Sent> | null = null;
 let again = false;
 
-async function send(result: FlushResult): Promise<void> {
-  result.stopped = null;
+async function send(result: Sent): Promise<void> {
+  const changed = await sendChanges();
+  result.sent += changed.sent;
+  result.rejected.push(...changed.rejected);
+  result.stopped = changed.stopped;
   // Again from the start until it is empty: something may have been added meanwhile.
   for (let meals = await queue.all(); meals.length && !result.stopped; meals = await queue.all()) {
     for (const meal of meals) {
@@ -65,8 +34,8 @@ async function send(result: FlushResult): Promise<void> {
   }
 }
 
-async function loop(): Promise<FlushResult> {
-  const result: FlushResult = { sent: 0, rejected: [], stopped: null };
+async function loop(): Promise<Sent> {
+  const result: Sent = { sent: 0, rejected: [], stopped: null };
   try {
     // "Back online" or a new meal may arrive while an attempt is ending: then one more round.
     do {
@@ -80,7 +49,7 @@ async function loop(): Promise<FlushResult> {
 }
 
 /** Sends everything that waits. Calls while it runs share the same run and cause one more round. */
-export function flush(): Promise<FlushResult> {
+export function flush(): Promise<Sent> {
   if (running) again = true;
   else running = loop();
   return running;
